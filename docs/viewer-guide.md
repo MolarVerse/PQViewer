@@ -69,10 +69,11 @@ selection. **Periodic cell** contains wrapping, centering, and repeats;
 Coordination polyhedra depict visible bonding topology, using the nearest
 distance shell when bonds are inferred. Planar shells become polygons;
 transition-metal sites are preferred when several metal types are present.
-Polyhedra protruding outside one displayed cell are omitted; dense structures
-show a deterministic subset. This display is not a coordination-number analysis.
+With the cell visible, a shell crossing a periodic face continues on the opposite
+face. This works for ZnN₄ tetrahedra in ZIF-8 as well as other coordination
+geometries. Dense structures show up to 64 sampled centers per cell. This display is not a coordination-number analysis.
 
-A single displayed cell omits minimum-image bonds through its boundary.
+A single wrapped cell clips minimum-image bonds at its boundary.
 Repeats retain bonds between neighboring displayed cells. Display operations
 preserve source coordinates; **Search → Source coordinates** shows stored
 positions. See [cell and wrapping conventions](data-and-conventions.md#centered-periodic-cells)

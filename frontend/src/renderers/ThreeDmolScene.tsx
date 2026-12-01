@@ -23,6 +23,7 @@ import {
   type ViewPreset,
 } from "../MoleculeScene";
 import {
+  DISPLAY_COORDINATION_CENTERS,
   buildCoordinationPolyhedraGeometry,
   preferredCoordinationCenterAtomicNumbers,
   prepareCoordinationPolyhedraTopology,
@@ -1067,7 +1068,7 @@ function addPolyhedraShape(
     basis: scene.basis,
     pbc: scene.pbc,
   };
-  const maxCenters = scene.visibleAtoms.length > 24 ? 8 : 64;
+  const maxCenters = DISPLAY_COORDINATION_CENTERS;
   const centerAtomicNumbers = preferredCoordinationCenterAtomicNumbers(input);
   const topology = prepareCoordinationPolyhedraTopology(input, {
     maxCenters,

@@ -1367,6 +1367,25 @@ test("disables unsupported polyhedra with an explicit reason", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test("renders ZIF-8 coordination shells in one cell and a repeated solid", async ({ page }) => {
+  test.slow();
+  await openPeriodicFixture(page);
+  await openFixture(page, path.join(repositoryRoot, "examples/zif8.extxyz"), "zif8.extxyz");
+  const search = "Search atoms, settings, and commands";
+  await page.getByRole("button", { name: search }).click();
+  await page.getByRole("combobox", { name: search }).fill("polyhedra");
+  await page.getByRole("option", { name: /Representation · Polyhedra/ }).click();
+  const canvas = page.locator(".molecule-canvas");
+  await expect(canvas).toHaveAttribute("data-representation", "polyhedra");
+  await expect(canvas).toHaveAttribute("data-polyhedron-count", "12");
+  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await page.locator(".periodic-settings > summary").click();
+  for (const axis of "abc") {
+    await page.getByRole("button", { name: `Increase ${axis} repeats` }).click();
+  }
+  await expect(canvas).toHaveAttribute("data-polyhedron-count", "96");
+});
+
 test("renders complete perovskite polyhedra and clips boundary bonds", async ({
   page,
 }) => {

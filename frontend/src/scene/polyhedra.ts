@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { wrapSurfacePrimitive, type SurfaceVertex } from "./periodicSurface";
 import type { CellOffset } from "../types";
 import {
   imageTranslation,
@@ -7,6 +8,7 @@ import {
   type Pbc,
 } from "./model";
 
+export const DISPLAY_COORDINATION_CENTERS = 64;
 export const MAX_COORDINATION_CENTERS = 2_048;
 export const MAX_COORDINATION_CANDIDATES = 8_192;
 export const MAX_COORDINATION_NUMBER = 16;
@@ -205,21 +207,33 @@ export function buildCoordinationPolyhedraGeometry(
   let triangleCount = 0;
   let renderedPolyhedra = 0;
 
+  const center = options.cellCenter ?? new THREE.Vector3();
+  const surfaces = polyhedra.map((polyhedron) => {
+    const vertices = polyhedron.vertices.map((point, index) => ({
+      point, atom: polyhedron.vertexAtoms[index],
+    }));
+    const pieces = (indices: number[]) => {
+      const primitive = indices.map((i) => vertices[i]);
+      return options.containedInCell && input.basis
+        ? wrapSurfacePrimitive(primitive, input.basis, input.pbc, center)
+        : [primitive];
+    };
+    const triangles: SurfaceVertex[][] = [];
+    for (const face of polyhedron.triangles.flatMap(pieces)) {
+      for (let i = 2; i < face.length; i++) triangles.push([face[0], face[i - 1], face[i]]);
+    }
+    const edges = polyhedronBoundaryEdges(polyhedron).flatMap(pieces);
+    return { triangles, edges };
+  });
+
   outer:
   for (const image of images) {
     const translation = imageTranslation(image, input.basis);
     for (let polyhedronIndex = 0; polyhedronIndex < polyhedra.length; polyhedronIndex += 1) {
       const polyhedron = polyhedra[polyhedronIndex];
-      if (
-        options.containedInCell
-        && !polyhedronContainedInCell(
-          polyhedron,
-          translation,
-          input,
-          options.cellCenter,
-        )
-      ) continue;
-      if (triangleCount + polyhedron.triangles.length > maxTriangles) break outer;
+      const { triangles, edges } = surfaces[polyhedronIndex];
+      if (!triangles.length) continue;
+      if (triangleCount + triangles.length > maxTriangles) break outer;
       color.copy(DEFAULT_COLOR);
       const requestedColor = options.colorForCenter?.(
         polyhedron.centerAtom,
@@ -227,25 +241,25 @@ export function buildCoordinationPolyhedraGeometry(
       );
       if (requestedColor !== undefined) color.set(requestedColor);
 
-      for (const triangle of polyhedron.triangles) {
-        for (const vertexIndex of triangle) {
-          polyhedron.vertices[vertexIndex]
+      for (const triangle of triangles) {
+        for (const { point, atom } of triangle) {
+          point
             .clone()
             .add(translation)
             .toArray(positions, positions.length);
           colors.push(color.r, color.g, color.b);
           atomIndices.push(polyhedron.centerAtom);
           centerAtomIndices.push(polyhedron.centerAtom);
-          ligandAtomIndices.push(polyhedron.vertexAtoms[vertexIndex]);
+          ligandAtomIndices.push(atom);
           coordinationNumbers.push(polyhedron.coordinationNumber);
           imageOffsets.push(image[0], image[1], image[2]);
           polyhedronIndices.push(polyhedronIndex);
         }
         triangleCount += 1;
       }
-      for (const [left, right] of polyhedronBoundaryEdges(polyhedron)) {
-        polyhedron.vertices[left].clone().add(translation).toArray(edgePositions, edgePositions.length);
-        polyhedron.vertices[right].clone().add(translation).toArray(edgePositions, edgePositions.length);
+      for (const [left, right] of edges) {
+        left.point.clone().add(translation).toArray(edgePositions, edgePositions.length);
+        right.point.clone().add(translation).toArray(edgePositions, edgePositions.length);
       }
       renderedPolyhedra += 1;
     }
@@ -327,24 +341,6 @@ export function preferredCoordinationCenterAtomicNumbers(
     )
   ));
   return preferred.length > 0 ? preferred : ordered;
-}
-
-function polyhedronContainedInCell(
-  polyhedron: CoordinationPolyhedron,
-  translation: THREE.Vector3,
-  input: CoordinationPolyhedraInput,
-  cellCenter: THREE.Vector3 | undefined,
-): boolean {
-  if (!input.basis || !input.pbc.some(Boolean)) return true;
-  const center = (cellCenter ?? new THREE.Vector3()).clone().add(translation);
-  const tolerance = 2e-5;
-  return polyhedron.vertices.every((vertex) => {
-    const relative = vertex.clone().add(translation).sub(center);
-    return input.pbc.every((periodic, axis) => (
-      !periodic
-      || Math.abs(relative.dot(input.basis!.reciprocal[axis])) <= 0.5 + tolerance
-    ));
-  });
 }
 
 function* coordinationPolyhedronCandidates(
