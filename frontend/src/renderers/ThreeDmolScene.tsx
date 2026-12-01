@@ -1107,14 +1107,24 @@ function addPolyhedraShape(
     : undefined;
   const colors = geometry.getAttribute("color");
   const faceColor = new THREE.Color();
-  const vertexColors = Array.from({ length: colors.count }, (_, index) =>
-    faceColor.fromBufferAttribute(colors as THREE.BufferAttribute, index).getHex());
+  const facetNormal = new THREE.Vector3();
+  const lightDirection = new THREE.Vector3(-0.45, 0.75, 0.48).normalize();
+  const vertexColors = Array.from({ length: colors.count }, (_, index) => {
+    faceColor.fromBufferAttribute(colors as THREE.BufferAttribute, index);
+    if (normal) {
+      const tilt = facetNormal.fromBufferAttribute(normal as THREE.BufferAttribute, index)
+        .dot(lightDirection);
+      // Neighboring faces vary in tint while each metal keeps its own hue.
+      faceColor.offsetHSL(0.055 * tilt, 0.10, 0.12 * tilt);
+    }
+    return faceColor.getHex();
+  });
   viewer.addCustom({
     vertexArr,
     normalArr,
     faceArr: Array.from({ length: position.count }, (_, index) => index),
     color: vertexColors,
-    opacity: 0.52,
+    opacity: 0.61,
   });
   const edges = geometry.userData.edgePositions;
   if (edges instanceof Float32Array) {

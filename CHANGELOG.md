@@ -5,7 +5,7 @@ user-visible changes.
 
 ## [Unreleased]
 
-- Show coordination shells across periodic cell faces, including all 12 zinc sites in ZIF-8.
+- Show coordination shells across periodic cell faces, including all 12 zinc sites in ZIF-8. Shade each face so its tilt is visible.
 
 - Remove one atom from a saved structure copy without changing the source.
 - Clip periodic bonds at the two faces of a single wrapped cell.
