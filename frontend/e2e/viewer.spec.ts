@@ -590,7 +590,7 @@ test("saves a structure copy without one atom and undoes removal", async ({ page
   await page.getByRole("button", { name: "Edit atom" }).press("Enter");
   await page.getByRole("button", { name: "Remove atom 1 from copy" }).press("Enter");
   const edited = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Save edited copy" }).press("Enter");
+  await page.getByRole("button", { name: "Save copy" }).press("Enter");
   const copy = await edited;
   expect(copy.suggestedFilename()).toMatch(/-edited\.extxyz$/);
   if (process.env.PQVIEWER_REPAIR_EXPORT) {
@@ -598,7 +598,7 @@ test("saves a structure copy without one atom and undoes removal", async ({ page
   }
   const editedRows = (await readFile((await copy.path())!, "utf8")).trimEnd().split("\n");
 
-  await page.getByRole("button", { name: "Undo removal" }).press("Enter");
+  await page.getByRole("button", { name: "Undo" }).press("Enter");
   await page.getByRole("button", { name: "Cell + structure" }).press("Enter");
   const original = page.waitForEvent("download");
   await page.getByRole("button", { name: /Download current frame/ }).press("Enter");

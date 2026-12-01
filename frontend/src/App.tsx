@@ -1,5 +1,5 @@
 import { appApi, runEmbedded } from "./runEmbed";
-import { FolderOpen, Image, SlidersHorizontal } from "lucide-react";
+import { FolderOpen, Image, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppHeader, AutoRefreshButton, HeaderStatus, HelpButton, SearchTrigger, useHealthProbe } from "@molarverse/pq-design";
 import {
@@ -3675,15 +3675,15 @@ export default function App() {
               </div>
               {manifest.frame_count === 1 && manifest.topology.atom_count > 1 && frame
                 && (omittedAtom !== null || (!autoRefresh && editTarget === "atom" && selectedAtoms.length === 1 && selectedAtom !== null))
-                && <section className="workbench-section structure-actions">
+                && <section className="workbench-section structure-actions atom-copy-actions">
                   {omittedAtom === null ? (
-                    <button type="button" onClick={() => setOmittedAtom(selectedAtom)}>
-                      Remove atom {(selectedAtom ?? 0) + 1} from copy
+                    <button type="button" aria-label={`Remove atom ${(selectedAtom ?? 0) + 1} from copy`} onClick={() => setOmittedAtom(selectedAtom)}>
+                      <Trash2 size={14} aria-hidden="true" /> Remove from copy
                     </button>
                   ) : <>
-                    <p role="status">Atom {omittedAtom + 1} will be omitted from the copy only.</p>
-                    <button type="button" onClick={downloadStructure}>Save edited copy</button>
-                    <button type="button" onClick={() => setOmittedAtom(null)}>Undo removal</button>
+                    <p role="status">Atom {omittedAtom + 1} excluded from copy.</p>
+                    <button type="button" onClick={downloadStructure}>Save copy</button>
+                    <button type="button" onClick={() => setOmittedAtom(null)}>Undo</button>
                   </>}
                 </section>}
               {editTarget === "cell" && <StructurePanel

@@ -99,9 +99,8 @@ orthorhombic cell from its coordinate extent. Apply it explicitly to create a
 cell. Changes are local and reversible. **Download current frame** writes
 EXTXYZ with lattice and periodic-axis information.
 
-For a single structure, select an atom and choose **Edit atom → Remove atom
-from copy**. **Save edited copy** downloads geometry without that atom;
-**Undo removal** restores it to the export. The original view and file are
+For a single structure, select an atom and choose **Edit atom → Remove from copy**. **Save copy** downloads geometry without that atom;
+**Undo** restores it to the export. The original view and file are
 unchanged. A periodic image is the same atom, not a separate site. Import
 the copy into a **new setup** in PQSetup; do not reuse the original topology.
 
