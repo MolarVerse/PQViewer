@@ -6,6 +6,7 @@ user-visible changes.
 ## [Unreleased]
 
 - Remove one atom from a saved structure copy without changing the source.
+- Clip periodic bonds at the two faces of a single wrapped cell.
 
 ## [0.4.0] - 2026-12-01
 

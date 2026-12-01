@@ -541,6 +541,12 @@ export function sceneBondSegments(
             image[1] + bondShift[1],
             image[2] + bondShift[2],
           ];
+          if (presentation.wrap === "atom" && model.images.length === 1) {
+            for (const { from, to } of periodicBondSegments(model.positions, a, b, model.basis, model.pbc, model.cellCenter)) {
+              segments.push({ from: from.add(shift), to: to.add(shift) });
+            }
+            continue;
+          }
           if (!includedImages.has(cellOffsetKey(peerImage))) continue;
           segments.push({
             from: new THREE.Vector3().fromArray(model.positions, a * 3).add(shift),

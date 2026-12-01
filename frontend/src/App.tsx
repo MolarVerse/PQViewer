@@ -232,7 +232,7 @@ const defaultPresentation: ScenePresentation = {
   mode: "ball-stick",
   water: "show",
   hydrogens: true,
-  wrap: "molecule",
+  wrap: "atom",
   images: { min: [0, 0, 0], max: [0, 0, 0] },
   cellOrigin: [0, 0, 0],
   mirror: [false, false, false],
