@@ -61,56 +61,71 @@ function expectClosedTriangles(geometry: THREE.BufferGeometry): void {
   expect([...edges.values()].every((count) => count === 2)).toBe(true);
 }
 
+function cubicExample(name: string, side: number, atomicNumbers: Record<string, number>) {
+  const lines = readFileSync(
+    resolve(process.cwd(), "../examples", name),
+    "utf8",
+  ).trim().split(/\r?\n/);
+  const atomCount = Number.parseInt(lines[0], 10);
+  const coordinates = lines.slice(2, atomCount + 2).map((line) => {
+    const [symbol, x, y, z] = line.trim().split(/\s+/);
+    return { symbol, position: [Number(x), Number(y), Number(z)] };
+  });
+
+  const manifest = {
+    schema_version: 2,
+    name,
+    frame_count: 1,
+    topology: {
+      atom_count: atomCount,
+      atomic_numbers: coordinates.map(({ symbol }) => atomicNumbers[symbol]),
+      symbols: coordinates.map(({ symbol }) => symbol),
+      bonds: [],
+      bond_source: "inferred",
+    },
+    series: [],
+  } as Manifest;
+  const frame = {
+    header: { arrays: [], pbc: [true, true, true] },
+    arrays: new Map([
+      ["positions", new Float32Array(coordinates.flatMap(({ position }) => position))],
+      ["cell", new Float32Array([side, 0, 0, 0, side, 0, 0, 0, side])],
+    ]),
+  } as FrameData;
+  const presentation: ScenePresentation = {
+    mode: "polyhedra",
+    water: "show",
+    hydrogens: true,
+    wrap: "atom",
+    cellOrigin: [0, 0, 0],
+    mirror: [false, false, false],
+    images: { min: [0, 0, 0], max: [0, 0, 0] },
+    cell: true,
+    bonds: true,
+    forces: false,
+    velocities: false,
+    atomScale: 1,
+    bondScale: 1,
+    color: "element",
+    quality: "high",
+  };
+  return prepareScene(manifest, frame, presentation)!;
+}
+
 describe("coordination polyhedra", () => {
+  it("uses four bonded nitrogen ligands at each zinc site in ZIF-8", () => {
+    const model = cubicExample("zif8.extxyz", 16.987, { Zn: 30, N: 7, C: 6, H: 1 });
+    const shells = inferCoordinationPolyhedra(model);
+    expect(shells).toHaveLength(12);
+    for (const shell of shells) {
+      expect(model.atomicNumbers[shell.centerAtom]).toBe(30);
+      expect(shell.ligandAtoms.map(i => model.atomicNumbers[i])).toEqual([7, 7, 7, 7]);
+      expect(shell.triangles).toHaveLength(4);
+    }
+  });
+
   it("builds contained TiO6 octahedra for the SrTiO3 perovskite fixture", () => {
-    const lines = readFileSync(
-      resolve(process.cwd(), "../examples/strontium-titanate.extxyz"),
-      "utf8",
-    ).trim().split(/\r?\n/);
-    const atomCount = Number.parseInt(lines[0], 10);
-    const coordinates = lines.slice(2, atomCount + 2).map((line) => {
-      const [symbol, x, y, z] = line.trim().split(/\s+/);
-      return { symbol, position: [Number(x), Number(y), Number(z)] };
-    });
-    const atomicNumbers: Record<string, number> = { O: 8, Ti: 22, Sr: 38 };
-    const manifest = {
-      schema_version: 2,
-      name: "strontium-titanate.extxyz",
-      frame_count: 1,
-      topology: {
-        atom_count: atomCount,
-        atomic_numbers: coordinates.map(({ symbol }) => atomicNumbers[symbol]),
-        symbols: coordinates.map(({ symbol }) => symbol),
-        bonds: [],
-        bond_source: "inferred",
-      },
-      series: [],
-    } as Manifest;
-    const frame = {
-      header: { arrays: [], pbc: [true, true, true] },
-      arrays: new Map([
-        ["positions", new Float32Array(coordinates.flatMap(({ position }) => position))],
-        ["cell", new Float32Array([7.81, 0, 0, 0, 7.81, 0, 0, 0, 7.81])],
-      ]),
-    } as FrameData;
-    const presentation: ScenePresentation = {
-      mode: "polyhedra",
-      water: "show",
-      hydrogens: true,
-      wrap: "atom",
-      cellOrigin: [0, 0, 0],
-      mirror: [false, false, false],
-      images: { min: [0, 0, 0], max: [0, 0, 0] },
-      cell: true,
-      bonds: true,
-      forces: false,
-      velocities: false,
-      atomScale: 1,
-      bondScale: 1,
-      color: "element",
-      quality: "high",
-    };
-    const model = prepareScene(manifest, frame, presentation)!;
+    const model = cubicExample("strontium-titanate.extxyz", 7.81, { O: 8, Ti: 22, Sr: 38 });
     const centerAtomicNumbers = preferredCoordinationCenterAtomicNumbers(model);
     expect(centerAtomicNumbers).toEqual([22]);
     const options = {
@@ -289,7 +304,7 @@ describe("coordination polyhedra", () => {
     expectClosedTriangles(geometry!);
   });
 
-  it("omits a polyhedron protruding beyond a visible centered cell", () => {
+  it("splits a face-crossing FeO6 octahedron without losing area or drawing long edges", () => {
     const model = input(
       [
         [4.8, 0, 0],
@@ -310,11 +325,28 @@ describe("coordination polyhedra", () => {
     ]));
     model.pbc = [true, true, true];
 
-    expect(buildCoordinationPolyhedraGeometry(model)).not.toBeNull();
-    expect(buildCoordinationPolyhedraGeometry(model, {
-      containedInCell: true,
-      cellCenter: new THREE.Vector3(),
-    })).toBeNull();
+    const geometry = buildCoordinationPolyhedraGeometry(model, { containedInCell: true })!;
+    const positions = geometry.getAttribute("position") as THREE.BufferAttribute;
+    const points = Array.from({ length: positions.count }, (_, i) =>
+      new THREE.Vector3().fromBufferAttribute(positions, i));
+    expect(Math.max(...points.map(p => p.x))).toBeCloseTo(5);
+    expect(Math.min(...points.map(p => p.x))).toBeCloseTo(-5);
+    let area = 0;
+    for (let i = 0; i < points.length; i += 3) {
+      const t = new THREE.Triangle(points[i], points[i + 1], points[i + 2]);
+      expect(Math.max(t.a.x, t.b.x, t.c.x) - Math.min(t.a.x, t.b.x, t.c.x)).toBeLessThan(2);
+      area += t.getArea();
+    }
+    expect(area).toBeCloseTo(4 * Math.sqrt(3));
+    const edges = Array.from(geometry.userData.edgePositions as Float32Array);
+    let length = 0;
+    for (let i = 0; i < edges.length; i += 6) {
+      const segment = new THREE.Vector3().fromArray(edges, i)
+        .distanceTo(new THREE.Vector3().fromArray(edges, i + 3));
+      expect(segment).toBeLessThanOrEqual(Math.SQRT2 + 1e-6);
+      length += segment;
+    }
+    expect(length).toBeCloseTo(12 * Math.SQRT2);
   });
 
   it("reconstructs repeated ligand images in a primitive NaCl cell", () => {

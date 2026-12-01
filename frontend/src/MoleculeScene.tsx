@@ -31,6 +31,7 @@ import {
   type ProteinSecondaryStructure,
 } from "./scene/ribbon";
 import {
+  DISPLAY_COORDINATION_CENTERS,
   buildCoordinationPolyhedraGeometry,
   hasCoordinationPolyhedra,
   preferredCoordinationCenterAtomicNumbers,
@@ -3400,7 +3401,7 @@ function polyhedraRequest(model: PreparedScene): PreparedPolyhedraRequest {
   const input = polyhedraInput(model, bonds);
   return {
     input,
-    maxCenters: model.visibleAtoms.length > 24 ? 8 : 64,
+    maxCenters: DISPLAY_COORDINATION_CENTERS,
     centerAtomicNumbers: preferredCoordinationCenterAtomicNumbers(input),
   };
 }
