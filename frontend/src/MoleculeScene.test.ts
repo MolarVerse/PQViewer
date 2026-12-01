@@ -611,7 +611,7 @@ describe("periodic geometry", () => {
 
     const withoutCell = { ...basePresentation, cell: false };
     const interactive = publicationBondGeometry(scene, withoutCell, false);
-    expect(interactive.segments).toHaveLength(0);
+    expect(interactive.segments).toHaveLength(2);
     expect(interactive.contextAtoms).toEqual([]);
 
     const publication = publicationBondGeometry(scene, withoutCell, true);
@@ -1725,7 +1725,7 @@ describe("trajectory geometry reuse", () => {
     const changedForces = prepareFrameGeometry(inside, presentation, oneForce, bothVelocities);
     const changedVelocities = prepareFrameGeometry(inside, presentation, bothForces, oneVelocity);
     expect(stable.bondSegments).toHaveLength(1);
-    expect(changedBonds.bondSegments).toHaveLength(0);
+    expect(changedBonds.bondSegments).toHaveLength(2);
     expect(stable.forceInstances).toHaveLength(2);
     expect(changedForces.forceInstances).toHaveLength(1);
     expect(stable.velocityInstances).toHaveLength(2);

@@ -70,8 +70,12 @@ describe("3Dmol scene plan", () => {
 
     expect(plan.cellSegments).toHaveLength(12);
     expect(plan.boundaryBondCount).toBe(1);
-    expect(plan.bondSegments).toHaveLength(0);
-    expect(plan.shapeBondSegments).toHaveLength(0);
+    expect(plan.bondSegments).toHaveLength(2);
+    expect(plan.shapeBondSegments).toHaveLength(2);
+    expect(plan.atoms.every(atom => atom.bonds.length === 0)).toBe(true);
+    for (const { from, to } of plan.shapeBondSegments) {
+      expect(from.distanceTo(to)).toBeCloseTo(0.2);
+    }
     const cellCoordinates = plan.cellSegments.flatMap(({ from, to }) => [
       from.x, from.y, from.z, to.x, to.y, to.z,
     ]);
