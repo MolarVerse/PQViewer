@@ -22,8 +22,9 @@ Replace the path with your file, or try the
 
 | Control | Use |
 | --- | --- |
-| **View** | Representations, layers, and periodic display |
-| **Analyze** | Atom properties, measurements, and trajectory plots |
+| **Tools → View** | Representations, layers, and periodic display |
+| **Tools → Edit** | Cell and atom edits |
+| **Tools → Analyze** | Atom properties, measurements, and trajectory plots |
 | **Export** | Figures and source-validated recipes |
 
 Follow the [visual guide](https://molarverse.github.io/PQViewer/viewer-guide.html),

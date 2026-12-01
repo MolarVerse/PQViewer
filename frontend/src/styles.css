@@ -7159,12 +7159,6 @@ button.measurement-plot__legend-item:hover {
   background: transparent;
 }
 
-.task-navigation {
-  align-items: center;
-  gap: 2px;
-}
-
-.task-button,
 .tools-button,
 .help-button {
   min-width: 36px;
@@ -7183,8 +7177,6 @@ button.measurement-plot__legend-item:hover {
   cursor: pointer;
 }
 
-.task-button:hover:not(:disabled),
-.task-button[aria-expanded="true"],
 .tools-button:hover:not(:disabled),
 .tools-button[aria-expanded="true"],
 .help-button:hover:not(:disabled) {
@@ -7193,22 +7185,11 @@ button.measurement-plot__legend-item:hover {
   color: var(--text);
 }
 
-.task-button[aria-expanded="true"] {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.task-button:disabled,
 .tools-button:disabled,
 .help-button:disabled {
   color: var(--disabled);
   cursor: default;
   opacity: 0.5;
-}
-
-.tools-button {
-  display: none;
 }
 
 .help-button {
@@ -7478,24 +7459,13 @@ button.measurement-plot__legend-item:hover {
 }
 
 @media (min-width: 761px) {
-  .task-navigation {
-    display: flex;
-  }
-
   .identity {
     max-width: calc(50% - 150px);
   }
 
-  .workbench-tabs {
-    display: none;
-  }
 }
 
 @media (max-width: 1040px) and (min-width: 761px) {
-  .task-button {
-    padding-inline: 7px;
-  }
-
   .help-button span {
     display: none;
   }
@@ -7512,10 +7482,6 @@ button.measurement-plot__legend-item:hover {
 }
 
 @media (max-width: 760px) {
-  .task-navigation {
-    display: none;
-  }
-
   .open-button,
   .command-button,
   .tools-button,
@@ -7893,10 +7859,6 @@ button.measurement-plot__legend-item:hover {
 }
 
 @media (max-width: 360px) {
-  .tools-button span {
-    display: none;
-  }
-
   .topbar-tools .tools-button {
     min-width: 44px;
   }

@@ -77,6 +77,31 @@ test.afterEach(async ({ request }) => {
   expect(response.ok()).toBe(true);
 });
 
+async function openToolsTab(page: Page, name: "View" | "Edit" | "Analyze") {
+  const button = page.getByRole("button", { name: "Tools", exact: true });
+  if (await button.getAttribute("aria-expanded") !== "true") await button.click();
+  const tab = page.getByRole("tab", { name, exact: true });
+  if (await tab.getAttribute("aria-selected") !== "true") await tab.click();
+}
+
+for (const width of [320, 1440]) {
+  test(`one Tools button opens every inspector tab at ${width}px`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+    await openPeriodicFixture(page);
+    const header = page.getByRole("group", { name: "PQViewer actions" });
+    const tools = header.getByRole("button", { name: "Tools", exact: true });
+    await expect(header.getByRole("button", { name: /^(View|Edit|Analyze)$/ })).toHaveCount(0);
+    for (const name of ["View", "Edit", "Analyze"] as const) {
+      await openToolsTab(page, name);
+      await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
+    }
+    await page.locator("#workbench").getByRole("button", { name: "Close", exact: true }).click();
+    await expect(tools).toBeFocused();
+    await expect(tools).toHaveAttribute("aria-expanded", "false");
+  });
+}
+
 async function openPeriodicFixture(page: Page): Promise<void> {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveTitle("periodic-boundary.extxyz · PQViewer");
@@ -495,14 +520,8 @@ test("uses one canonical scientific viewer with editable cell and display contro
   await expect(page.locator(".direction-card, .calm-canvas")).toHaveCount(0);
   await expect(page.locator(".molecule-canvas")).toHaveCount(1);
 
-  await page.locator(".task-navigation").getByRole("button", {
-    name: "Edit",
-    exact: true,
-  }).click();
-  await expect(page.locator(".task-navigation").getByRole("button", {
-    name: "Edit",
-    exact: true,
-  })).toHaveAttribute("aria-expanded", "true");
+  await openToolsTab(page, "Edit");
+  await expect(page.getByRole("tab", { name: "Edit", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("CH2O", { exact: true })).toBeVisible();
   const lengthA = page.getByRole("spinbutton", { name: "Cell length a" });
   await expect(lengthA).toHaveValue("10");
@@ -521,10 +540,7 @@ test("uses one canonical scientific viewer with editable cell and display contro
 
   await page.getByRole("button", { name: "Reset local edits" }).click();
   await expect(lengthA).toHaveValue("10");
-  await page.locator(".task-navigation").getByRole("button", {
-    name: "View",
-    exact: true,
-  }).click();
+  await openToolsTab(page, "View");
   await page.getByRole("button", { name: "Spacefill" }).click();
   await expect(canvas).toHaveAttribute("data-representation", "spacefill");
 
@@ -553,10 +569,7 @@ test("edits selected atom identity and current-frame coordinates", async ({
   const canvas = page.locator(".molecule-canvas");
   await canvas.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".task-navigation").getByRole("button", {
-    name: "Analyze",
-    exact: true,
-  })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("tab", { name: "Analyze", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Edit atom" }).click();
   await page.getByRole("combobox", { name: "Atom element" }).fill("N");
   await page.getByRole("spinbutton", { name: "Atom x coordinate" }).fill("4.25");
@@ -646,10 +659,7 @@ test("reveals viewer settings from keyboard search", async ({ page }) => {
     .toContainText("View › Layers › Bonds");
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-setting-id="view-bonds"]')).toBeVisible();
-  await expect(page.locator(".task-navigation").getByRole("button", {
-    name: "View",
-    exact: true,
-  })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("tab", { name: "View", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.locator("#workbench").getByRole("button", {
     name: "Close",
     exact: true,
@@ -658,10 +668,7 @@ test("reveals viewer settings from keyboard search", async ({ page }) => {
   await page.keyboard.press("/");
   await search.fill("edit lattice vectors");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".task-navigation").getByRole("button", {
-    name: "Edit",
-    exact: true,
-  })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("tab", { name: "Edit", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("button", { name: "Vectors" }))
     .toHaveAttribute("aria-pressed", "true");
   await expect(page.locator('[data-setting-id="edit-cell-vectors"]'))
@@ -898,10 +905,7 @@ test("jumps to an atom from search and runs pair analysis on one periodic frame"
   await expect(page.locator(".selection-readout strong")).toContainText("C1");
 
   await openFixture(page, waterBoxFixture, "water-box.extxyz");
-  await page.locator(".task-navigation").getByRole("button", {
-    name: "Analyze",
-    exact: true,
-  }).click();
+  await openToolsTab(page, "Analyze");
   const pairButton = page.locator("#workbench").getByRole("button", { name: "Pair distribution" });
   await expect(pairButton).toBeEnabled();
   await pairButton.click();
@@ -941,10 +945,7 @@ test("does not leak crystal display onto a periodic framework", async ({ page })
   await expect.poll(
     async () => Number(await canvas.getAttribute("data-bond-count")),
   ).toBeGreaterThan(0);
-  await page.locator(".task-navigation").getByRole("button", {
-    name: "View",
-    exact: true,
-  }).click();
+  await openToolsTab(page, "View");
   await expect(page.getByRole("button", { name: "Ball + stick", exact: true }))
     .toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("switch", { name: "Bonds" }))
@@ -1128,10 +1129,7 @@ test("supports box selection and large-selection summaries", async ({ page }) =>
   await expect(page.locator(".selection-readout strong")).toHaveText("CH2O · 4 atoms");
 
   await page.locator(".selection-bar").getByRole("button", { name: "Clear selection" }).click();
-  await page.locator(".task-navigation").getByRole("button", {
-    name: "View",
-    exact: true,
-  }).click();
+  await openToolsTab(page, "View");
   await page.locator(".periodic-settings > summary").click();
   for (const axis of ["a", "b", "c"]) {
     await page.getByRole("button", { name: `Increase ${axis} repeats` }).click();
@@ -1170,10 +1168,7 @@ test("keeps water selection and periodic image identity scientifically explicit"
   const oxygenIdentity = await page.locator(".selection-readout strong").textContent();
   expect(oxygenIdentity).toContain("O1");
 
-  await page.locator(".task-navigation").getByRole("button", {
-    name: "View",
-    exact: true,
-  }).click();
+  await openToolsTab(page, "View");
   await page.locator(".periodic-settings > summary").click();
   await page.getByRole("button", { name: "Search atoms, settings, and commands" }).click();
   await page.getByRole("combobox", { name: "Search atoms, settings, and commands" }).fill("source coordinates");
@@ -1218,7 +1213,7 @@ test("opens display controls and exports a publication PNG", async ({ page }) =>
   const errors = collectBrowserErrors(page);
   await openPeriodicFixture(page);
 
-  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await openToolsTab(page, "View");
   const workbench = page.locator("#workbench");
   await expect(workbench).toBeVisible();
   await expect(workbench.locator(".profile-settings")).toHaveCount(0);
@@ -1252,7 +1247,7 @@ test("fits and exports a publication Ribbon for 1CRN", async ({ page }) => {
   await openFixture(page, proteinFixture, "1CRN.pdb");
 
   const canvas = page.locator(".molecule-canvas");
-  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await openToolsTab(page, "View");
   await expect(page.getByRole("button", {
     name: "Ribbon",
     exact: true,
@@ -1378,7 +1373,7 @@ test("renders ZIF-8 coordination shells in one cell and a repeated solid", async
   const canvas = page.locator(".molecule-canvas");
   await expect(canvas).toHaveAttribute("data-representation", "polyhedra");
   await expect(canvas).toHaveAttribute("data-polyhedron-count", "12");
-  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await openToolsTab(page, "View");
   await page.locator(".periodic-settings > summary").click();
   for (const axis of "abc") {
     await page.getByRole("button", { name: `Increase ${axis} repeats` }).click();
@@ -1458,7 +1453,7 @@ test("keeps centered periodic controls direct and reversible", async ({ page }) 
   await openPeriodicFixture(page);
   await openFixture(page, crossingFixture, "periodic-crossing.extxyz");
 
-  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await openToolsTab(page, "View");
   await page.locator(".periodic-settings > summary").click();
   await expect(page.getByRole("button", { name: "PQ", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Selection", exact: true })).toBeDisabled();
@@ -1509,7 +1504,7 @@ test("keeps centered periodic controls direct and reversible", async ({ page }) 
 test("recovers when unwrapped coordinates cannot be loaded", async ({ page }) => {
   const errors = collectBrowserErrors(page);
   await openPeriodicFixture(page);
-  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await openToolsTab(page, "View");
   await page.locator(".periodic-settings > summary").click();
   await page.route(/\/api\/frames\/\d+\?.*coordinates=unwrapped/, async (route) => {
     await route.fulfill({
@@ -1525,7 +1520,7 @@ test("recovers when unwrapped coordinates cannot be loaded", async ({ page }) =>
     .toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Unwrapped coordinates unavailable · showing atoms"))
     .toBeVisible();
-  await expect(page.locator(".task-navigation").getByRole("button", { name: "View", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Tools", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Export figure", exact: true })).toBeEnabled();
   await expect(page.locator(".molecule-canvas")).toBeVisible();
   expect(errors.filter((error) => !error.includes("status of 500"))).toEqual([]);
@@ -1545,7 +1540,7 @@ test("keeps a triclinic framework centered under display stress", async ({ page 
   await expect(canvas).toHaveAttribute("data-render-ms", /\d/);
   expect(changedPixelCount(await sceneScreenshot(page, canvas)))
     .toBeGreaterThan(5_000);
-  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await openToolsTab(page, "View");
   await page.locator(".periodic-settings > summary").click();
   await expect(page.getByRole("button", { name: "Atoms", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "PQ", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -1572,7 +1567,7 @@ test("keeps a triclinic framework centered under display stress", async ({ page 
     await expect(page.locator(".frame-counter")).toHaveAttribute("aria-label", "Frame 1 of 4");
   }
 
-  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await openToolsTab(page, "View");
   await page.locator(".periodic-settings > summary").click();
   await page.getByRole("button", { name: "Mirror c", exact: true }).click();
   await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -1697,7 +1692,7 @@ test("keeps the compact layout readable at 320 px", async ({ page }) => {
   expect(mobileOpenBox).not.toBeNull();
   expect(mobileSearchBox!.x + mobileSearchBox!.width).toBeLessThanOrEqual(mobileOpenBox!.x);
   for (const control of [
-    page.getByRole("button", { name: "Open viewer tools" }),
+    page.getByRole("button", { name: "Tools", exact: true }),
     page.getByRole("button", { name: "Export figure" }),
     page.getByRole("button", { name: "Help" }),
   ]) {
@@ -1749,7 +1744,7 @@ test("keeps the compact layout readable at 320 px", async ({ page }) => {
   expect((await runAnalysis.boundingBox())!.height).toBeGreaterThanOrEqual(40);
   await rdfSetup.getByRole("button", { name: "Close", exact: true }).click();
 
-  await page.getByRole("button", { name: "Open viewer tools" }).click();
+  await page.getByRole("button", { name: "Tools", exact: true }).click();
   await page.getByRole("button", { name: "Expand tools" }).click();
   await page.waitForTimeout(220);
   const expandedWorkbench = await page.locator("#workbench").boundingBox();
@@ -1899,7 +1894,7 @@ test("keeps controls usable in short landscape and portrait viewports", async ({
   expect(search!.x + search!.width).toBeLessThanOrEqual(open!.x);
 
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.getByRole("button", { name: "Open viewer tools" }).click();
+  await page.getByRole("button", { name: "Tools", exact: true }).click();
   const camera = await page.getByRole("toolbar", { name: "Camera controls" }).boundingBox();
   const tools = await page.locator("#workbench").boundingBox();
   expect(camera).not.toBeNull();
@@ -1917,7 +1912,7 @@ test("keeps controls usable in short landscape and portrait viewports", async ({
 
 test("explains unavailable representations without changing the scene", async ({ page }) => {
   await openPeriodicFixture(page);
-  await page.locator(".task-navigation").getByRole("button", { name: "View" }).click();
+  await openToolsTab(page, "View");
   const polyhedra = page.locator("#workbench").getByRole("button", { name: "Polyhedra" });
   await expect(polyhedra).toHaveAttribute("aria-disabled", "true");
   await polyhedra.focus();
@@ -2150,7 +2145,7 @@ test("keeps camera controls live in the Export inspector", async ({ page }) => {
   await expect(commandButton).toBeFocused();
 
   await figureOptionsButton.click();
-  await page.locator(".task-navigation").getByRole("button", { name: "View", exact: true }).click();
+  await page.getByRole("button", { name: "Tools", exact: true }).click();
   await expect(page.locator("#figure-sheet")).toHaveCount(0);
   await expect(page.locator("#workbench")).toBeVisible();
   await expect(page.locator("#workbench")).toBeFocused();

@@ -153,7 +153,6 @@
 }
 
 /* Task buttons: ghost text; open tool = dark fill (selected). */
-.task-button,
 .tools-button,
 .help-button {
   height: 32px;
@@ -164,7 +163,6 @@
   font-weight: 500;
 }
 
-.task-button:hover:not(:disabled),
 .tools-button:hover:not(:disabled),
 .help-button:hover:not(:disabled) {
   border-color: transparent;
@@ -172,7 +170,6 @@
   color: var(--text);
 }
 
-.task-button[aria-expanded="true"],
 .tools-button[aria-expanded="true"] {
   border-color: var(--selected, #393939);
   background: var(--selected, #393939);
@@ -641,7 +638,4 @@
     padding: 0;
   }
 
-  .tools-button span {
-    display: none;
-  }
 }

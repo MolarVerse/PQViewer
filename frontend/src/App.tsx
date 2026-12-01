@@ -1,5 +1,5 @@
 import { appApi, runEmbedded } from "./runEmbed";
-import { FolderOpen, Image, SlidersHorizontal, Trash2 } from "lucide-react";
+import { FolderOpen, Image, Toolbox, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppHeader, AutoRefreshButton, HeaderStatus, HelpButton, SearchTrigger, useHealthProbe } from "@molarverse/pq-design";
 import {
@@ -336,9 +336,7 @@ export default function App() {
   const moleculeSceneRef = useRef<MoleculeSceneHandle>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recipeInputRef = useRef<HTMLInputElement>(null);
-  const viewButtonRef = useRef<HTMLButtonElement>(null);
-  const editButtonRef = useRef<HTMLButtonElement>(null);
-  const analyzeButtonRef = useRef<HTMLButtonElement>(null);
+  const toolsButtonRef = useRef<HTMLButtonElement>(null);
   const exportButtonRef = useRef<HTMLButtonElement>(null);
   const workbenchRef = useRef<HTMLElement>(null);
   const vimSequenceRef = useRef<{ prefix: VimPrefix; at: number }>({ prefix: null, at: 0 });
@@ -913,16 +911,11 @@ export default function App() {
   }, [focusWorkbench]);
 
   const closeWorkbench = useCallback((restoreFocus = false) => {
-    const closingTab = workbenchTab;
     setWorkbenchTab(null);
     setWorkbenchExpanded(false);
     setSettingTarget(null);
-    if (restoreFocus) requestAnimationFrame(() => {
-      if (closingTab === "edit") editButtonRef.current?.focus();
-      else if (closingTab === "analyze") analyzeButtonRef.current?.focus();
-      else viewButtonRef.current?.focus();
-    });
-  }, [workbenchTab]);
+    if (restoreFocus) toolsButtonRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const selectAtom = useCallback((selection: AtomSelection | null, additive = false) => {
     setPlaybackOptionsOpen(false);
@@ -3441,55 +3434,18 @@ export default function App() {
               onClick={showOpen}
             ><FolderOpen aria-hidden="true" /><span className="pq-header-action-label">Open</span></button>
 
-            <nav className="task-navigation" aria-label="Viewer tools">
-              <button
-                ref={viewButtonRef}
-                className="task-button pq-task-action"
-                type="button"
-                aria-controls="workbench"
-                aria-expanded={workbenchVisible && workbenchTab === "view"}
-                disabled={rendering || !capabilities}
-                onClick={() => workbenchVisible && workbenchTab === "view"
-                  ? closeWorkbench(false)
-                  : openWorkbench("view", true)}
-              >View</button>
-              <button
-                ref={editButtonRef}
-                className="task-button pq-task-action"
-                type="button"
-                aria-controls="workbench"
-                aria-expanded={workbenchVisible && workbenchTab === "edit"}
-                disabled={rendering || !capabilities}
-                onClick={() => {
-                  if (workbenchVisible && workbenchTab === "edit") closeWorkbench(false);
-                  else {
-                    setEditTarget("cell");
-                    openWorkbench("edit", true);
-                  }
-                }}
-              >Edit</button>
-              <button
-                ref={analyzeButtonRef}
-                className="task-button pq-task-action"
-                type="button"
-                aria-controls="workbench"
-                aria-expanded={workbenchVisible && workbenchTab === "analyze"}
-                disabled={rendering || !capabilities}
-                onClick={() => workbenchVisible && workbenchTab === "analyze"
-                  ? closeWorkbench(false)
-                  : openWorkbench("analyze", true)}
-              >Analyze</button>
-            </nav>
             <button
+              ref={toolsButtonRef}
+              aria-label="Tools"
+              title="Tools"
               className="tools-button"
               data-header-action=""
               type="button"
-              aria-label={workbenchVisible ? "Close viewer tools" : "Open viewer tools"}
               aria-controls="workbench"
               aria-expanded={workbenchVisible}
               disabled={rendering || !capabilities}
               onClick={() => workbenchVisible ? closeWorkbench(false) : openWorkbench("view", true)}
-            ><SlidersHorizontal aria-hidden="true" /></button>
+            ><Toolbox aria-hidden="true" /><span className="pq-header-action-label">Tools</span></button>
             <button
               ref={exportButtonRef}
               className="render-button export-button"

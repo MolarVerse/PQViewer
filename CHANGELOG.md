@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Open View, Edit and Analyze from one Tools button on desktop and phone.
+
 - Keep Search and Open separate on desktop, including at 1440 px.
 
 - Add an opt-in Auto motifs view for isolated metal clusters and coordination shells.
