@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,6 +16,9 @@ import {
 } from "./MoleculeScene";
 import type { PngExportOptions } from "./scene/pngExport";
 import { ThreeDmolScene } from "./renderers/ThreeDmolScene";
+
+import { autoMotifs } from "./scene/autoMotifs";
+import { prepareScene } from "./scene/model";
 
 export * from "./MoleculeScene";
 
@@ -36,7 +40,18 @@ export function resolveRendererEngine(_search?: string): RendererEngineId {
 }
 
 export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>(
-  function RendererScene(props, ref) {
+  function RendererScene(request, ref) {
+    const {manifest, frame, presentation} = request;
+    const auto = useMemo(() => {
+      if (presentation.mode !== "auto-motifs") return null;
+      const scene = prepareScene(manifest,frame,presentation);
+      if (!scene) return null;
+      return autoMotifs(scene,new Set(scene.visibleAtoms));
+    }, [manifest,frame,presentation]);
+    const resolved = useMemo(() => presentation.mode === "auto-motifs"
+      ? { ...presentation, mode: auto?.motifs.length ? "polyhedra" as const : "ball-stick" as const, motifs: auto?.motifs }
+      : presentation, [presentation,auto]);
+    const props = { ...request, presentation: resolved };
     const preferredEngine = resolveRendererEngine();
     const [rendererFailed, setRendererFailed] = useState(false);
     const [fallback, setFallback] = useState(false);
@@ -161,6 +176,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
     }, []);
 
     return <>
+      {auto && <output className="auto-motif-label">Auto · {auto.label}</output>}
       {rendererFailed ? (
         <div className="renderer-error" role="alert">
           <strong>3D view could not start</strong>

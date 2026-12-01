@@ -23,6 +23,7 @@ import {
   type ViewPreset,
 } from "../MoleculeScene";
 import {
+  type CoordinationPolyhedron,
   DISPLAY_COORDINATION_CENTERS,
   buildCoordinationPolyhedraGeometry,
   preferredCoordinationCenterAtomicNumbers,
@@ -347,7 +348,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       );
       addTrajectoryShapes(runtime.viewer, scene, trajectoryOverlays, palette);
       const polyhedronCount = presentation.mode === "polyhedra"
-        ? addPolyhedraShape(runtime.viewer, scene, palette, presentation.cell)
+        ? addPolyhedraShape(runtime.viewer, scene, palette, presentation.cell, presentation.motifs)
         : 0;
       if (presentation.mode === "surface" && plan.atoms.length <= MAX_SURFACE_ATOMS) {
         const version = ++runtime.surfaceVersion;
@@ -1058,6 +1059,7 @@ function addPolyhedraShape(
   scene: PreparedScene,
   palette: typeof LIGHT_PALETTE,
   containedInCell: boolean,
+  motifs?: CoordinationPolyhedron[],
 ): number {
   const visible = new Set(scene.visibleAtoms);
   const bonds = scene.bonds.filter(([left, right]) => visible.has(left) && visible.has(right));
@@ -1078,6 +1080,7 @@ function addPolyhedraShape(
     input,
     {
       images: scene.images,
+      motifs,
       maxCenters,
       centerAtomicNumbers,
       containedInCell,

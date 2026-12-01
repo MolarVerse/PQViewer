@@ -125,6 +125,7 @@ export interface AtomSelection {
 }
 
 export type RepresentationMode =
+  | "auto-motifs"
   | "ball-stick"
   | "spacefill"
   | "licorice"

@@ -437,7 +437,7 @@ function parsePresentation(value: unknown): ScenePresentation {
   return {
     mode: enumeration(
       presentation.mode,
-      ["ball-stick", "spacefill", "licorice", "lines", "ribbon", "polyhedra", "surface"],
+      ["auto-motifs", "ball-stick", "spacefill", "licorice", "lines", "ribbon", "polyhedra", "surface"],
       "Figure presentation mode",
     ),
     water: enumeration(presentation.water, ["show", "hide", "only"], "Figure presentation water"),

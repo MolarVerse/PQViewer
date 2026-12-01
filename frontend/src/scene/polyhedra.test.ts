@@ -1,3 +1,4 @@
+import { autoMotifs } from "./autoMotifs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { readFileSync } from "node:fs";
@@ -598,5 +599,53 @@ describe("coordination polyhedra", () => {
     expect(topology.adjacency.get(0)).toEqual([1, 2, 3, 4]);
     expect(hasCoordinationPolyhedra(model, {}, topology)).toBe(true);
     expect(inferCoordinationPolyhedra(model, {}, topology)).toHaveLength(1);
+  });
+});
+
+describe("opt-in motif view", () => {
+  const vertices = [[1,1,1], [1,-1,-1], [-1,1,-1], [-1,-1,1]];
+  const all = (n: number) => new Set(Array.from({ length: n }, (_, i) => i));
+  it.each([
+    [8, 30, "1 metal cluster"], [22, 17, "1 coordination shell"],
+    [6, 1, "Ball + stick"],
+  ] as const)("uses the correct corners for %i surrounded by %i", (center, corner, label) => {
+    const model = input([[0,0,0], ...vertices], [center, ...Array(4).fill(corner)], starBonds(4));
+    const { motifs, label: actual } = autoMotifs(model, all(5));
+    expect(actual).toBe(label);
+    if (!motifs.length) return;
+    const geometry = buildCoordinationPolyhedraGeometry(model, { motifs })!;
+    expect(new Set(geometry.getAttribute("centerAtomIndex").array)).toEqual(new Set([0]));
+    expect(new Set(geometry.getAttribute("ligandAtomIndex").array)).toEqual(new Set([1,2,3,4]));
+    geometry.dispose();
+  });
+
+  it("does not turn a five-coordinate complex into a tetrahedron by hiding its fifth atom", () => {
+    const model = input([[0,0,0], ...vertices, [0,0,1.8]], [22,17,17,17,17,15], starBonds(5));
+    expect(autoMotifs(model, all(5)).motifs).toEqual([]);
+  });
+
+  it("does not assign a metal node to oxide tetrahedra with a shared metal", () => {
+    const model = input([[0,0,0], ...vertices, [2,2,2], [1,3,3], [3,1,3], [3,3,1]],
+      [8,30,30,30,30,8,30,30,30], [...starBonds(4),[5,1],[5,6],[5,7],[5,8]]);
+    expect(autoMotifs(model, all(9)).motifs).toEqual([]);
+  });
+
+  it("finds the four nearest nitrogen images at each zinc in periodic ZIF-8", () => {
+    const model = cubicExample("zif8.extxyz", 16.987, { Zn: 30, N: 7, C: 6, H: 1 });
+    const {motifs} = autoMotifs(model, all(model.count));
+    expect(motifs).toHaveLength(12);
+    for (const {centerAtom, vertices, ligandAtoms} of motifs) {
+      const c = new THREE.Vector3().fromArray(model.positions, 3*centerAtom);
+      const nearest = model.atomicNumbers.flatMap((z,i) => {
+        if (z !== 7) return [];
+        const v = new THREE.Vector3().fromArray(model.positions,3*i).sub(c);
+        for (const k of ["x","y","z"] as const) v[k] -= Math.round(v[k]/16.987)*16.987;
+        return [{i, point: v.clone().add(c), length: v.length()}];
+      }).sort((a,b) => a.length-b.length).slice(0,4);
+      expect(new Set(ligandAtoms)).toEqual(new Set(nearest.map(n => n.i)));
+      for (const [k,i] of ligandAtoms.entries()) {
+        expect(vertices[k].distanceTo(nearest.find(n => n.i===i)!.point)).toBeLessThan(1e-4);
+      }
+    }
   });
 });

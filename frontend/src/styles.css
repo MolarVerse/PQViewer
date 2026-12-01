@@ -7929,3 +7929,16 @@ button.measurement-plot__legend-item:hover {
 .pq-live-single-frame .transport-row {
   justify-content: space-between;
 }
+
+.auto-motif-label {
+  position: absolute;
+  top: 4rem;
+  left: 1rem;
+  z-index: 2;
+  padding: .3rem .55rem;
+  background: var(--pq-surface, white);
+  color: var(--pq-text, #273037);
+  border: 1px solid var(--pq-border, #ccd2d4);
+  pointer-events: none;
+  font-size: .75rem;
+}

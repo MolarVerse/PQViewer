@@ -144,11 +144,11 @@ describe("figure recipe parsing", () => {
     expect(parseFigureRecipeJson(stringifyFigureRecipe(input))).toEqual(parsed);
   });
 
-  it("round-trips crystal polyhedra", () => {
+  it.each(["polyhedra", "auto-motifs"] as const)("round-trips %s", (mode) => {
     const input = completeRecipe();
-    input.scene.presentation.mode = "polyhedra";
+    input.scene.presentation.mode = mode;
 
-    expect(parseFigureRecipe(input).scene.presentation.mode).toBe("polyhedra");
+    expect(parseFigureRecipe(input).scene.presentation.mode).toBe(mode);
   });
 
   it("deep-clones ordered selections, periodic transforms and files", () => {

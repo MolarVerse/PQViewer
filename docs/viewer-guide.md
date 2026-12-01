@@ -61,6 +61,8 @@ distance-based groups, and **Track** for recent atom paths.
 
 ## Change the display
 
+**View → Auto motifs** checks the current frame for isolated oxygen-centered metal tetrahedra first, then tetrahedral or octahedral coordination. Unmatched structures stay in ball-and-stick. The count is per source cell; manual representations are unchanged. Auto uses the supplied bond topology when available. It does not assign chemical bonds or oxidation states.
+
 **View** offers the representations and layers supported by the source.
 Unavailable representations explain their requirements on hover, focus, or
 selection. **Periodic cell** contains wrapping, centering, and repeats;
