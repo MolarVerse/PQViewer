@@ -2662,6 +2662,23 @@ export default function App() {
         if (dismissActive()) event.preventDefault();
         return;
       }
+      if (workbenchVisible && workbenchTab === "edit" && !commandOpen
+          && !isTextEditingTarget(target) && !event.repeat && !event.shiftKey
+          && manifest?.frame_count === 1 && !autoRefresh && frame) {
+        if (omittedAtom !== null && primaryModifier && event.key.toLowerCase() === "z") {
+          event.preventDefault();
+          setOmittedAtom(null);
+          return;
+        }
+        if (omittedAtom === null && editTarget === "atom" && selectedAtoms.length === 1
+            && selectedAtom !== null && manifest.topology.atom_count > 1
+            && !event.ctrlKey && !event.metaKey && !event.altKey
+            && (event.key === "Delete" || event.key === "Backspace")) {
+          event.preventDefault();
+          setOmittedAtom(selectedAtom);
+          return;
+        }
+      }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTextEditingTarget(target)) return;
       if (isActivationTarget(target) && (event.key === "Enter" || event.code === "Space")) return;
@@ -2747,6 +2764,7 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    autoRefresh, editTarget, frame, manifest, omittedAtom, selectedAtom, selectedAtoms.length,
     capabilities?.water,
     canPlay,
     cellAvailable,
@@ -3677,13 +3695,13 @@ export default function App() {
                 && (omittedAtom !== null || (!autoRefresh && editTarget === "atom" && selectedAtoms.length === 1 && selectedAtom !== null))
                 && <section className="workbench-section structure-actions atom-copy-actions">
                   {omittedAtom === null ? (
-                    <button type="button" aria-label={`Remove atom ${(selectedAtom ?? 0) + 1} from copy`} onClick={() => setOmittedAtom(selectedAtom)}>
-                      <Trash2 size={14} aria-hidden="true" /> Remove from copy
+                    <button type="button" title="Remove from copy (Delete or Backspace)" aria-keyshortcuts="Delete Backspace" aria-label={`Remove atom ${(selectedAtom ?? 0) + 1} from copy`} onClick={() => setOmittedAtom(selectedAtom)}>
+                      <Trash2 size={16} aria-hidden="true" />
                     </button>
                   ) : <>
                     <p role="status">Atom {omittedAtom + 1} excluded from copy.</p>
                     <button type="button" onClick={downloadStructure}>Save copy</button>
-                    <button type="button" onClick={() => setOmittedAtom(null)}>Undo</button>
+                    <button type="button" title="Undo removal (Ctrl+Z or ⌘Z)" aria-keyshortcuts="Control+z Meta+z" onClick={() => setOmittedAtom(null)}>Undo</button>
                   </>}
                 </section>}
               {editTarget === "cell" && <StructurePanel
