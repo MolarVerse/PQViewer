@@ -2995,7 +2995,7 @@ export default function App() {
       { id: "figure-options", label: "Export figure", keywords: "render image tiff dpi transparent labels legend scale publication", breadcrumb: "Export", disabled: !canRender, run: run(showFigureSheet) },
       { id: "figure-save-recipe", label: "Save figure recipe", keywords: "reproducible view camera scene json", detail: hasStructureEdits ? "Download edited structure first" : undefined, disabled: !canRender || hasStructureEdits, run: run(saveFigureRecipe) },
       { id: "figure-open-recipe", label: "Open figure recipe", keywords: "restore reproducible view camera scene json", disabled: !manifest, run: run(showRecipeOpen) },
-      ...(["ball-stick", "spacefill", "licorice", "lines"] as RepresentationMode[]).map((mode) => ({
+      ...(["auto-motifs", "ball-stick", "spacefill", "licorice", "lines"] as RepresentationMode[]).map((mode) => ({
         id: `mode-${mode}`,
         label: `Representation · ${representationLabel(mode)}`,
         keywords: "style atoms bonds",
@@ -4683,6 +4683,7 @@ function ScenePanel({
         </div>
         <div className="representation-grid">
           {([
+            ["auto-motifs", "Auto motifs", true, ""],
             ["ball-stick", "Ball + stick", true, ""],
             ["spacefill", "Spacefill", true, ""],
             ["licorice", "Licorice", true, ""],
@@ -6269,6 +6270,7 @@ function representationLabel(mode: RepresentationMode): string {
     licorice: "Licorice",
     lines: "Lines",
     ribbon: "Ribbon",
+    "auto-motifs": "Auto motifs",
     polyhedra: "Polyhedra",
     surface: "Surface",
   } as const)[mode];
@@ -6844,6 +6846,7 @@ function initialPresentation(): ScenePresentation {
     const parsed = JSON.parse(window.localStorage.getItem("pqviewer-presentation") ?? "null") as Partial<ScenePresentation> | null;
     if (!parsed || typeof parsed !== "object") return defaultPresentation;
     const modes: RepresentationMode[] = [
+      "auto-motifs",
       "ball-stick",
       "spacefill",
       "licorice",

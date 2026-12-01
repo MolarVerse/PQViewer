@@ -2466,3 +2466,23 @@ test("shows upload progress before opening a file from this device", async ({ pa
   await expect(page).toHaveTitle("slow-upload.xyz · PQViewer");
   await expect(progress).toHaveCount(0);
 });
+
+test("Auto motifs is opt-in and a manual representation overrides it", async ({page}) => {
+  await openPeriodicFixture(page);
+  await openFixture(page, path.join(repositoryRoot, "examples/zif8.extxyz"), "zif8.extxyz");
+  const search = "Search atoms, settings, and commands";
+  const choose = async (label: string) => {
+    await page.getByRole("button", {name: search}).click();
+    await page.getByRole("combobox", {name: search}).fill(label);
+    await page.getByRole("option", {name: new RegExp("Representation · " + label)}).click();
+  };
+  await expect(page.locator(".auto-motif-label")).toHaveCount(0);
+  await choose("Auto motifs");
+  await expect(page.locator(".auto-motif-label")).toHaveText("Auto · 12 coordination shells");
+  await expect(page.locator(".molecule-canvas")).toHaveAttribute("data-polyhedron-count", "12");
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator(".auto-motif-label")).toBeInViewport();
+  await choose("Spacefill");
+  await expect(page.locator(".auto-motif-label")).toHaveCount(0);
+  await expect(page.locator(".molecule-canvas")).toHaveAttribute("data-polyhedron-count", "0");
+});

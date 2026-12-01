@@ -201,6 +201,7 @@ def _validated_recipe(value: Any) -> dict[str, Any]:
             "lines",
             "ribbon",
             "polyhedra",
+            "auto-motifs",
         }
         or presentation.get("wrap")
         not in {"atom", "molecule", "unwrapped", "none"}

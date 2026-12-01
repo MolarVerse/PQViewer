@@ -81,8 +81,8 @@ import type {
   Manifest,
   RepresentationMode,
   SceneCapabilities,
-  ScenePresentation,
 } from "./types";
+import type { RenderPresentation as ScenePresentation } from "./scene/autoMotifs";
 import type { SceneSelectionContext } from "./scientificSelection";
 
 type GtaoPassConstructor = typeof import("three/examples/jsm/postprocessing/GTAOPass.js").GTAOPass;
@@ -3282,6 +3282,7 @@ function buildPolyhedra(
     request.input,
     {
       images: model.images,
+      motifs: presentation.motifs,
       maxCenters: request.maxCenters,
       centerAtomicNumbers: request.centerAtomicNumbers,
       containedInCell: presentation.cell,

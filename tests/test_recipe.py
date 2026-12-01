@@ -217,18 +217,19 @@ def test_load_recipe_resolves_relative_source(tmp_path: Path) -> None:
     assert resolved_source == source
 
 
+@pytest.mark.parametrize("mode", ["polyhedra", "auto-motifs"])
 def test_load_recipe_accepts_polyhedra_and_rejects_unknown_modes(
-    tmp_path: Path,
+    tmp_path: Path, mode: str,
 ) -> None:
     source = tmp_path / "run.xyz"
     recipe_path = tmp_path / "view.pqfigure.json"
     write_source(source)
     recipe = figure_recipe("run.xyz")
-    recipe["scene"]["presentation"]["mode"] = "polyhedra"
+    recipe["scene"]["presentation"]["mode"] = mode
     write_recipe(recipe_path, recipe)
 
     loaded, _ = load_figure_recipe(recipe_path)
-    assert loaded["scene"]["presentation"]["mode"] == "polyhedra"
+    assert loaded["scene"]["presentation"]["mode"] == mode
 
     recipe["scene"]["presentation"]["mode"] = "facets"
     write_recipe(recipe_path, recipe)

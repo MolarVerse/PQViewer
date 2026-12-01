@@ -23,6 +23,7 @@ export interface CoordinationPolyhedraInput {
 }
 
 export interface CoordinationPolyhedraOptions {
+  motifs?: CoordinationPolyhedron[];
   centerAtoms?: readonly number[];
   centerAtomicNumbers?: readonly number[];
   images?: readonly CellOffset[];
@@ -184,7 +185,7 @@ export function buildCoordinationPolyhedraGeometry(
   options: CoordinationPolyhedraOptions = {},
   topology?: PreparedCoordinationPolyhedraTopology,
 ): THREE.BufferGeometry | null {
-  const polyhedra = inferCoordinationPolyhedra(input, options, topology);
+  const polyhedra = options.motifs ?? inferCoordinationPolyhedra(input, options, topology);
   if (polyhedra.length === 0) return null;
 
   const images = normalizedImages(options.images);
@@ -449,7 +450,7 @@ function validBond(left: number, right: number, atomCount: number): boolean {
     && left !== right;
 }
 
-function coordinationPolyhedron(
+export function coordinationPolyhedron(
   input: CoordinationPolyhedraInput,
   centerAtom: number,
   neighbors: CoordinationNeighbor[],
@@ -693,7 +694,7 @@ function pointCloudScale(points: readonly THREE.Vector3[]): number {
   return maximum;
 }
 
-function coordinationShell(
+export function coordinationShell(
   input: CoordinationPolyhedraInput,
   centerAtom: number,
   neighbors: readonly number[],
