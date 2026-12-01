@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Use `--remote` at web startup for a private link or SSH instructions.
+
 - Open View, Edit and Analyze from one Tools button on desktop and phone.
 
 - Keep Search and Open separate on desktop, including at 1440 px.

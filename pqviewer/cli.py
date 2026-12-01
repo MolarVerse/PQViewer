@@ -72,6 +72,7 @@ def build_parser(terminal: Terminal | None = None) -> argparse.ArgumentParser:
     parser.add_argument("--topology", type=Path, help="Optional bonded topology file.")
     parser.add_argument("--host", default=DEFAULT_HOST, help="Server host (default: %(default)s).")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Server port (default: %(default)s).")
+    parser.add_argument("--remote", action="store_true", help="Show a private link or SSH instructions instead of opening a browser.")
     parser.add_argument("--no-open", action="store_true", help="Do not open a browser.")
     parser.add_argument("--reload", action="store_true", help="Reload after code changes.")
     parser.add_argument(
@@ -140,6 +141,17 @@ def main(argv: list[str] | None = None) -> None:
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535.")
 
+    if args.remote:
+        from ._remote import private_route, show_remote
+
+        if args.host not in ("127.0.0.1", "localhost"):
+            parser.error("--remote requires an IPv4 loopback host.")
+        try:
+            link = private_route(args.port)
+        except ValueError as error:
+            parser.error(str(error))
+        args.no_open = True
+
     if source is not None or recipe_path is not None:
         terminal.log.debug("Opening %s", recipe_path or source)
     try:
@@ -169,6 +181,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error(f"Could not start PQViewer at {url}: {error}. Choose another --port.")
 
     with listener:
+        if args.remote:
+            show_remote(args.port, link)
         server_log_level = "warning" if args.log_level == "info" else args.log_level
         if args.reload:
             with _source_environment(
