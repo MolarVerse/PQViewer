@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Clip periodic bonds at the two faces of a single wrapped cell.
+
 ## [0.4.0] - 2026-12-01
 
 - Show compact status check symbols with optional details.

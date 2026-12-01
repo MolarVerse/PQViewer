@@ -239,6 +239,7 @@ export function buildDmolScenePlan(
       model.visibleAtoms.join(","),
       model.images.map((image) => image.join(",")).join(";"),
       integerArrayHash(model.baseImages),
+      atoms.map((atom) => atom.bonds.join(",")).join(";"),
       presentation.water,
       presentation.hydrogens ? 1 : 0,
       presentation.bonds ? 1 : 0,
