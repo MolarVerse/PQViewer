@@ -574,6 +574,41 @@ test("edits selected atom identity and current-frame coordinates", async ({
   expect(errors).toEqual([]);
 });
 
+test("saves a structure copy without one atom and undoes removal", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const firstFrame = (await readFile(periodicFixture, "utf8")).split("\n").slice(0, 6).join("\n");
+  await page.locator('input.file-input[multiple]').setInputFiles({
+    name: "periodic-structure.extxyz",
+    mimeType: "chemical/x-xyz",
+    buffer: Buffer.from(firstFrame + "\n"),
+  });
+  await expect(page.locator(".molecule-canvas")).toHaveAttribute(
+    "data-rendered-manifest", "periodic-structure.extxyz",
+  );
+  await page.locator(".molecule-canvas").focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Edit atom" }).press("Enter");
+  await page.getByRole("button", { name: "Remove atom 1 from copy" }).press("Enter");
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Remove atom 1 from copy" })).toBeVisible();
+  await page.keyboard.press("Delete");
+  const edited = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save copy" }).press("Enter");
+  const copy = await edited;
+  expect(copy.suggestedFilename()).toMatch(/-edited\.extxyz$/);
+  if (process.env.PQVIEWER_REPAIR_EXPORT) {
+    await copy.saveAs(process.env.PQVIEWER_REPAIR_EXPORT);
+  }
+  const editedRows = (await readFile((await copy.path())!, "utf8")).trimEnd().split("\n");
+
+  await page.getByRole("button", { name: "Undo" }).press("Enter");
+  await page.getByRole("button", { name: "Cell + structure" }).press("Enter");
+  const original = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Download current frame/ }).press("Enter");
+  const restoredRows = (await readFile((await (await original).path())!, "utf8")).trimEnd().split("\n");
+  expect(editedRows).toEqual([String(Number(restoredRows[0]) - 1), restoredRows[1], ...restoredRows.slice(3)]);
+});
+
 test("keeps command search central and keyboard accessible", { tag: "@smoke" }, async ({ page }) => {
   const errors = collectBrowserErrors(page);
   await openPeriodicFixture(page);

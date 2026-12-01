@@ -6907,6 +6907,20 @@ button.measurement-plot__legend-item:hover {
   gap: 7px;
 }
 
+.structure-actions.atom-copy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.atom-copy-actions > button {
+  width: auto;
+}
+
+.atom-copy-actions > p {
+  flex-basis: 100%;
+}
+
 .structure-actions > button:hover:not(:disabled) {
   border-color: var(--line-strong);
   background: var(--surface-soft);
