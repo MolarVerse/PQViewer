@@ -20,7 +20,7 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest
       - name: Check responsive header targets
-        uses: MolarVerse/PQDesign/.github/actions/check-header@1b295d9f6c7ba09431099515f9dba71faaa969eb
+        uses: MolarVerse/PQDesign/.github/actions/check-header@71eb2ece7dc2218d58d952569ba4e6eddafede40 # v0.2.2
         with:
           server: '["python", "-m", "pqviewer.cli", "examples/zif8.extxyz", "--no-open", "--port", "19361"]'
 
