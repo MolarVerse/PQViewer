@@ -1,14 +1,13 @@
 # Changelog
 
-## Unreleased
-
-- Show compact status check symbols and one optional Details control.
-
-
 PQViewer follows [Semantic Versioning](https://semver.org/). This file records
 user-visible changes.
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-01
+
+- Show compact status check symbols with optional details.
 
 - Open live run output from PQSetup in the same browser.
 
