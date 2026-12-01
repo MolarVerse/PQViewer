@@ -1,5 +1,5 @@
 import { appApi, runEmbedded } from "./runEmbed";
-import { FolderOpen, Image, Trash2 } from "lucide-react";
+import { FolderOpen, Image, PanelRight, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppHeader, AutoRefreshButton, HeaderStatus, HelpButton, SearchTrigger, useHealthProbe } from "@molarverse/pq-design";
 import {
@@ -3436,6 +3436,8 @@ export default function App() {
 
             <button
               ref={toolsButtonRef}
+              aria-label="Tools"
+              title="Tools"
               className="tools-button"
               data-header-action=""
               type="button"
@@ -3443,7 +3445,7 @@ export default function App() {
               aria-expanded={workbenchVisible}
               disabled={rendering || !capabilities}
               onClick={() => workbenchVisible ? closeWorkbench(false) : openWorkbench("view", true)}
-            >Tools</button>
+            ><PanelRight aria-hidden="true" /><span className="pq-header-action-label">Tools</span></button>
             <button
               ref={exportButtonRef}
               className="render-button export-button"
