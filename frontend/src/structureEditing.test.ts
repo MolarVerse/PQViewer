@@ -117,4 +117,13 @@ describe("structure editing", () => {
     expect(value).toContain('pbc="T T T"');
     expect(value).toContain("O 1.25 2.5 3.75");
   });
+
+  it("omits only the selected atom in a copy and keeps periodic geometry", () => {
+    const source = frame();
+    const copy = frameToExtxyz(manifest, source, 0).trimEnd().split("\n");
+    const original = frameToExtxyz(manifest, source).trimEnd().split("\n");
+    expect(copy).toEqual(["1", original[1], original[3]]);
+    expect(frameToExtxyz(manifest, source, null).trimEnd().split("\n")).toEqual(original);
+    expect(() => frameToExtxyz(manifest, source, 2)).toThrow("Select one atom");
+  });
 });

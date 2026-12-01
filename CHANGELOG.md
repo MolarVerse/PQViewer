@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remove one atom from a saved structure copy without changing the source.
+
 - Show compact status check symbols and one optional Details control.
 
 

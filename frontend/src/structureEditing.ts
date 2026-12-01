@@ -187,7 +187,17 @@ export function updateAtomElement(
   };
 }
 
-export function frameToExtxyz(manifest: Manifest, frame: FrameData): string {
+export function frameToExtxyz(
+  manifest: Manifest,
+  frame: FrameData,
+  omitAtom: number | null = null,
+): string {
+  const atomCount = manifest.topology.atom_count;
+  if (omitAtom !== null && (
+    !Number.isInteger(omitAtom) || omitAtom < 0 || omitAtom >= atomCount || atomCount < 2
+  )) {
+    throw new Error("Select one atom from a structure with at least two atoms");
+  }
   const positions = frameArray(frame, [...POSITION_NAMES]);
   if (!positions || positions.length < manifest.topology.atom_count * 3) {
     throw new Error("Atom coordinates are unavailable");
@@ -201,7 +211,9 @@ export function frameToExtxyz(manifest: Manifest, frame: FrameData): string {
     "Properties=species:S:1:pos:R:3",
     `pbc="${pbc.map((value) => value ? "T" : "F").join(" ")}"`,
   ].filter(Boolean).join(" ");
-  const rows = Array.from({ length: manifest.topology.atom_count }, (_, atom) => {
+  const savedCount = atomCount - Number(omitAtom !== null);
+  const rows = Array.from({ length: savedCount }, (_, index) => {
+    const atom = omitAtom !== null && index >= omitAtom ? index + 1 : index;
     const atomicNumber = manifest.topology.atomic_numbers?.[atom] ?? 0;
     const symbol = manifest.topology.symbols?.[atom]
       ?? ELEMENT_SYMBOLS[atomicNumber]
@@ -209,7 +221,7 @@ export function frameToExtxyz(manifest: Manifest, frame: FrameData): string {
     const offset = atom * 3;
     return `${symbol} ${scientificValue(positions[offset])} ${scientificValue(positions[offset + 1])} ${scientificValue(positions[offset + 2])}`;
   });
-  return `${manifest.topology.atom_count}\n${metadata}\n${rows.join("\n")}\n`;
+  return `${savedCount}\n${metadata}\n${rows.join("\n")}\n`;
 }
 
 function scalePositions(

@@ -330,6 +330,7 @@ export default function App() {
     value: PreparedTopology;
   } | null>(null);
   const [editedFrames, setEditedFrames] = useState<Set<number>>(() => new Set());
+  const [omittedAtom, setOmittedAtom] = useState<number | null>(null);
   const [topologyEdited, setTopologyEdited] = useState(false);
   const cache = useRef(new FrameCache());
   const moleculeSceneRef = useRef<MoleculeSceneHandle>(null);
@@ -412,6 +413,7 @@ export default function App() {
     setSceneTopology(null);
     setSceneRevision(0);
     setEditedFrames(new Set());
+    setOmittedAtom(null);
     setTopologyEdited(false);
     setManifest(value);
     setFrameIndex(0);
@@ -1337,7 +1339,7 @@ export default function App() {
     () => largestCompatibleMeasurementGroup(pinnedMeasurements),
     [pinnedMeasurements],
   );
-  const hasStructureEdits = editedFrames.size > 0 || topologyEdited;
+  const hasStructureEdits = editedFrames.size > 0 || topologyEdited || omittedAtom !== null;
 
   useEffect(() => {
     if (!autoRefresh || staticDemo || opening || rendering || playing || hasStructureEdits || loadState !== "ready") return;
@@ -2395,6 +2397,7 @@ export default function App() {
     if (!sourceManifest) return;
     frameDrafts.current.clear();
     setEditedFrames(new Set());
+    setOmittedAtom(null);
     setTopologyEdited(false);
     activeManifest.current = sourceManifest;
     sceneTopologyRef.current = null;
@@ -2413,14 +2416,16 @@ export default function App() {
     if (!manifest || !frame) return;
     try {
       downloadBlob(
-        new Blob([frameToExtxyz(manifest, frame)], { type: "chemical/x-xyz;charset=utf-8" }),
-        structureFileName(manifest.name, displayedFrameIndex),
+        new Blob([frameToExtxyz(manifest, frame, omittedAtom)], { type: "chemical/x-xyz;charset=utf-8" }),
+        structureFileName(manifest.name, displayedFrameIndex).replace(
+          /\.extxyz$/, omittedAtom === null ? ".extxyz" : "-edited.extxyz",
+        ),
       );
       setNotice({ message: "Downloaded current structure", tone: "status" });
     } catch (error) {
       setNotice({ message: `Download unavailable · ${message(error)}`, tone: "error" });
     }
-  }, [displayedFrameIndex, frame, manifest]);
+  }, [displayedFrameIndex, frame, manifest, omittedAtom]);
 
   useEffect(() => {
     if (!manifest || !frame || !capabilities || profile !== "auto") return;
@@ -3668,6 +3673,19 @@ export default function App() {
                   onClick={() => setEditTarget("atom")}
                 >Selected atom</button>
               </div>
+              {manifest.frame_count === 1 && manifest.topology.atom_count > 1 && frame
+                && (omittedAtom !== null || (!autoRefresh && editTarget === "atom" && selectedAtoms.length === 1 && selectedAtom !== null))
+                && <section className="workbench-section structure-actions">
+                  {omittedAtom === null ? (
+                    <button type="button" onClick={() => setOmittedAtom(selectedAtom)}>
+                      Remove atom {(selectedAtom ?? 0) + 1} from copy
+                    </button>
+                  ) : <>
+                    <p role="status">Atom {omittedAtom + 1} will be omitted from the copy only.</p>
+                    <button type="button" onClick={downloadStructure}>Save edited copy</button>
+                    <button type="button" onClick={() => setOmittedAtom(null)}>Undo removal</button>
+                  </>}
+                </section>}
               {editTarget === "cell" && <StructurePanel
                 manifest={manifest}
                 frame={frame}
