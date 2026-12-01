@@ -106,7 +106,7 @@ const LIGHT_PALETTE = {
   trail: "#177D93",
   collision: "#C64236",
   polyhedron: "#6F98A7",
-  polyhedronEdge: "#4E7380",
+  polyhedronEdge: "#425476",
 };
 
 const DARK_PALETTE = {
@@ -120,7 +120,7 @@ const DARK_PALETTE = {
   trail: "#72D4DF",
   collision: "#F07167",
   polyhedron: "#72AFC0",
-  polyhedronEdge: "#9BD2DD",
+  polyhedronEdge: "#B7CDE1",
 };
 
 const MAX_SELECTION_MARKERS = 512;
@@ -1082,11 +1082,10 @@ function addPolyhedraShape(
       centerAtomicNumbers,
       containedInCell,
       cellCenter: scene.cellCenter,
-      colorForCenter: (_atom, atomicNumber) => (
-        palette === DARK_PALETTE
-          ? palette.polyhedron
-          : dmolElementColor(atomicNumber) ?? palette.polyhedron
-      ),
+      colorForCenter: (_atom, atomicNumber) => {
+        const color = new THREE.Color(dmolElementColor(atomicNumber) ?? palette.polyhedron);
+        return color.offsetHSL(0, 0.18, palette === DARK_PALETTE ? 0.16 : 0.06);
+      },
     },
     topology,
   );
@@ -1107,21 +1106,19 @@ function addPolyhedraShape(
       }))
     : undefined;
   const colors = geometry.getAttribute("color");
-  const vertexColors = Array.from({ length: colors.count }, (_, index) => (
-    `rgb(${Math.round(colors.getX(index) * 255)}, `
-    + `${Math.round(colors.getY(index) * 255)}, `
-    + `${Math.round(colors.getZ(index) * 255)})`
-  ));
+  const faceColor = new THREE.Color();
+  const vertexColors = Array.from({ length: colors.count }, (_, index) =>
+    faceColor.fromBufferAttribute(colors as THREE.BufferAttribute, index).getHex());
   viewer.addCustom({
     vertexArr,
     normalArr,
     faceArr: Array.from({ length: position.count }, (_, index) => index),
     color: vertexColors,
-    opacity: 0.38,
+    opacity: 0.52,
   });
   const edges = geometry.userData.edgePositions;
   if (edges instanceof Float32Array) {
-    const shape = viewer.addShape({ color: palette.polyhedronEdge, opacity: 0.42 });
+    const shape = viewer.addShape({ color: palette.polyhedronEdge, opacity: 0.68, wireframe: true });
     for (let offset = 0; offset < edges.length; offset += 6) {
       shape.addLine({
         start: { x: edges[offset], y: edges[offset + 1], z: edges[offset + 2] },
