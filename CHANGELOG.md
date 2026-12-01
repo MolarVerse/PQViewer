@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Keep Search and Open separate on desktop, including at 1440 px.
+
 - Add an opt-in Auto motifs view for isolated metal clusters and coordination shells.
 
 - Show coordination shells across periodic cell faces, including all 12 zinc sites in ZIF-8. Shade each face so its tilt is visible.
