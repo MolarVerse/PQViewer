@@ -1,16 +1,15 @@
 # Changelog
 
-## Unreleased
-
-- Remove one atom from a saved structure copy without changing the source.
-
-- Show compact status check symbols and one optional Details control.
-
-
 PQViewer follows [Semantic Versioning](https://semver.org/). This file records
 user-visible changes.
 
 ## [Unreleased]
+
+- Remove one atom from a saved structure copy without changing the source.
+
+## [0.4.0] - 2026-12-01
+
+- Show compact status check symbols with optional details.
 
 - Open live run output from PQSetup in the same browser.
 
