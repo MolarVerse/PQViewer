@@ -1419,7 +1419,8 @@ test("renders complete perovskite polyhedra and clips boundary bonds", async ({
   await expect.poll(
     async () => Number(await canvas.getAttribute("data-bond-count")),
   ).toBeGreaterThan(0);
-  await expect(canvas).toHaveAttribute("data-rendered-boundary-bond-count", "0");
+  await expect.poll(async () => Number(await canvas.getAttribute("data-rendered-boundary-bond-count")))
+    .toBeGreaterThan(0);
   await expect.poll(
     async () => differentPixelCount(polyhedra, await sceneScreenshot(page, canvas)),
   ).toBeGreaterThan(2_000);
