@@ -1,5 +1,8 @@
 # Remote access
 
+Start with ``pqviewer --remote`` for a configured private Tailscale Serve link
+or an SSH command to run on your laptop. No network settings are changed.
+
 Run PQViewer on the server holding your trajectory and use SSH forwarding to
 open it in your desktop browser. Keep the default `127.0.0.1` binding.
 [Install PQViewer](getting-started.md#install) in the server's Python environment.
