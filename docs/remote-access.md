@@ -1,7 +1,16 @@
 # Remote access
 
-Start with ``pqviewer --remote`` for a configured private Tailscale Serve link
-or an SSH command to run on your laptop. No network settings are changed.
+On the computer that holds your files, run:
+
+```bash
+pqviewer --remote
+```
+
+If the terminal shows a QR code, scan it with a phone on the same tailnet.
+You can also open the printed private link on your laptop. If no private
+route is configured, run the printed SSH command on your laptop instead,
+then open the local address it prints. Leave the app and any SSH tunnel
+running while you work. No network settings are changed.
 
 Run PQViewer on the server holding your trajectory and use SSH forwarding to
 open it in your desktop browser. Keep the default `127.0.0.1` binding.
@@ -76,8 +85,8 @@ Open `http://127.0.0.1:18765`. The server command remains on port 8765.
 Source files are read on the server, and PQAnalysis calculations run there.
 The browser interface, selected frame coordinates, and chart data are sent to
 your desktop through the encrypted SSH connection; the browser renders them.
-Files chosen with **Open** or drag-and-drop come from your desktop and are
-uploaded to the server. Frame, figure, and chart downloads are saved on your
+**Open** browses files on the server. **Upload from this device** sends a
+file from your desktop to the server. Frame, figure, and chart downloads are saved on your
 desktop.
 
 ## Troubleshooting

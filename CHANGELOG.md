@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
 - Use `--remote` at web startup for a private link or SSH instructions.
 
 - Open View, Edit and Analyze from one Tools button on desktop and phone.
