@@ -807,3 +807,22 @@ def test_browse_does_not_expose_files_outside_launch_folder(tmp_path):
         opened = client.post("/api/open/server", json={"path": "run.xyz"})
         assert opened.status_code == 200
         assert not opened.json()["companion_files"]["velocities"]["available"]
+
+
+def test_cli_keeps_idle_connections_open(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    server_io: None,
+) -> None:
+    trajectory = tmp_path / "run.xyz"
+    trajectory.write_text("1\n\nH 0 0 0\n", encoding="utf-8")
+    servers = []
+    monkeypatch.setattr(
+        cli.uvicorn.Server,
+        "run",
+        lambda server, *args, **kwargs: servers.append(server),
+    )
+
+    cli.main([str(trajectory), "--no-open"])
+
+    assert servers[0].config.timeout_keep_alive == cli.KEEP_ALIVE_SECONDS

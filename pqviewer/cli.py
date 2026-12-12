@@ -36,6 +36,8 @@ from pqviewer.recipe import is_figure_recipe_path, open_figure_recipe_dataset
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
+# Phones over a VPN pause often; reconnecting costs a full round trip.
+KEEP_ALIVE_SECONDS = 75
 LOG_LEVEL_ENV = "PQVIEWER_LOG_LEVEL"
 HOST_ENV = "PQVIEWER_HOST"
 PORT_ENV = "PQVIEWER_PORT"
@@ -218,6 +220,7 @@ def main(argv: list[str] | None = None) -> None:
             port=args.port,
             log_level=server_log_level,
             access_log=args.log_level == "debug",
+            timeout_keep_alive=KEEP_ALIVE_SECONDS,
         )
         try:
             uvicorn.Server(config).run(sockets=[listener])

@@ -32,3 +32,13 @@ def test_notebook_viewer_validates_layout_and_port():
         NotebookViewer(EXAMPLE, height=319)
     with pytest.raises(ValueError, match="port"):
         NotebookViewer(EXAMPLE, port=65_536)
+
+
+def test_notebook_viewer_keeps_idle_connections_open():
+    from pqviewer.cli import KEEP_ALIVE_SECONDS
+
+    viewer = view(EXAMPLE)
+    try:
+        assert viewer._server.config.timeout_keep_alive == KEEP_ALIVE_SECONDS
+    finally:
+        viewer.close()
