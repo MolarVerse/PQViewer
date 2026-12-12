@@ -5,6 +5,7 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Requests after a pause of more than 5 seconds no longer wait one extra round trip: the server keeps idle connections open for 75 seconds.
 - The PQViewer web app loads much faster over slow links (mobile, Tailscale): responses are compressed (about 3× less data) and the browser keeps the app's files instead of asking again on every visit.
 
 ## [0.5.0] - 2026-12-04

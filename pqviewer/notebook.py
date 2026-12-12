@@ -11,7 +11,7 @@ from typing import Any
 
 import uvicorn
 
-from .app import create_app
+from .app import KEEP_ALIVE_SECONDS, create_app
 
 
 class NotebookViewer:
@@ -49,6 +49,7 @@ class NotebookViewer:
             port=self.port,
             log_level="warning",
             access_log=False,
+            timeout_keep_alive=KEEP_ALIVE_SECONDS,
         )
         self._server = uvicorn.Server(configuration)
         self._thread = Thread(
