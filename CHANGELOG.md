@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- The PQViewer web app loads much faster over slow links (mobile, Tailscale): responses are compressed (about 3× less data) and the browser keeps the app's files instead of asking again on every visit.
+
 ## [0.5.0] - 2026-12-04
 
 - Use `--remote` at web startup for a private link or SSH instructions.

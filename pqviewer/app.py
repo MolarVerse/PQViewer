@@ -22,6 +22,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from .analysis import register_analysis_routes
 from ._terminal import event_log
 from .data import EmptyTrajectoryDataset
+from .delivery import FastDelivery
 from .packet import encode_frame
 from .recipe import recipe_copy
 from .sources import RunDataset, open_run_dataset
@@ -234,6 +235,7 @@ def create_app(
             _cleanup_upload(app)
 
     application = FastAPI(title="PQViewer", lifespan=lifespan)
+    application.add_middleware(FastDelivery)
     application.state.dataset = dataset
     application.state.source_stamp = _source_stamp(dataset)
     application.state.dataset_lock = RLock()
