@@ -765,7 +765,18 @@ export default function App() {
     if (!manifest || manifest.frame_count === 0) return;
     if (rendering) return;
     let active = true;
-    cache.current.cancelPendingExcept(frameIndex);
+    const playback = playbackState.current;
+    const prefetch = playback.playing
+      ? playbackPrefetchIndices(frameIndex, manifest.frame_count, {
+          mode: playback.mode,
+          direction: playback.direction,
+          stride: playback.stride,
+        })
+      : Array.from(
+          { length: Math.min(4, manifest.frame_count - 1) },
+          (_, ahead) => (frameIndex + ahead + 1) % manifest.frame_count,
+        );
+    cache.current.cancelPendingExcept(playback.playing ? [frameIndex, ...prefetch] : frameIndex);
     setFrameLoading(true);
     setFrameError("");
     cache.current
@@ -775,17 +786,6 @@ export default function App() {
         const draft = frameDrafts.current.get(frameDraftKey(frameCoordinateMode, frameIndex));
         setLoadedFrame({ index: frameIndex, data: draft ?? data });
         setFrameLoading(false);
-        const playback = playbackState.current;
-        const prefetch = playback.playing
-          ? playbackPrefetchIndices(frameIndex, manifest.frame_count, {
-              mode: playback.mode,
-              direction: playback.direction,
-              stride: playback.stride,
-            })
-          : Array.from(
-              { length: Math.min(4, manifest.frame_count - 1) },
-              (_, ahead) => (frameIndex + ahead + 1) % manifest.frame_count,
-            );
         prefetch.forEach((index) => cache.current.prefetch(index, manifest.frame_count));
       })
       .catch((error: unknown) => {

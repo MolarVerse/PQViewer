@@ -390,9 +390,10 @@ export class FrameCache {
     void this.load(index, true).catch(() => {});
   }
 
-  cancelPendingExcept(index: number): void {
+  cancelPendingExcept(keep: number | Iterable<number>): void {
+    const kept = new Set(typeof keep === "number" ? [keep] : keep);
     for (const [key, entry] of this.values) {
-      if (key === index || !entry.controller) continue;
+      if (kept.has(key) || !entry.controller) continue;
       this.remove(key, entry, true);
     }
   }
