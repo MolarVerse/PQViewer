@@ -1,5 +1,7 @@
 import {
   forwardRef,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -7,12 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  MoleculeScene as ThreeScene,
-  type FigureExportOptions,
-  type MoleculeSceneHandle,
-  type MoleculeSceneProps,
-  type SceneCameraState,
+import type {
+  FigureExportOptions,
+  MoleculeSceneHandle,
+  MoleculeSceneProps,
+  SceneCameraState,
 } from "./MoleculeScene";
 import type { PngExportOptions } from "./scene/pngExport";
 import { ThreeDmolScene } from "./renderers/ThreeDmolScene";
@@ -20,7 +21,20 @@ import { ThreeDmolScene } from "./renderers/ThreeDmolScene";
 import { autoMotifs } from "./scene/autoMotifs";
 import { prepareScene } from "./scene/model";
 
-export * from "./MoleculeScene";
+export type * from "./MoleculeScene";
+export * from "./sceneShared";
+export {
+  centeredFramePositions,
+  fractionalStructureCenter,
+  framePbc,
+  hasFrameCell,
+  periodicBondSegments,
+} from "./scene/model";
+
+// three.js draws only the fallback view and publication exports, so it loads on demand.
+const ThreeScene = lazy(() =>
+  import("./MoleculeScene").then((module) => ({ default: module.MoleculeScene })),
+);
 
 export type RendererEngineId = "3dmol" | "three";
 
@@ -190,7 +204,9 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
           onEngineError={() => setFallback(true)}
         />
       ) : (
-        <ThreeScene {...props} ref={interactiveRef} onEngineError={() => setRendererFailed(true)} />
+        <Suspense fallback={null}>
+          <ThreeScene {...props} ref={interactiveRef} onEngineError={() => setRendererFailed(true)} />
+        </Suspense>
       )}
       {publicationRequest && engine === "3dmol" && (
         <div
@@ -198,6 +214,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
           data-testid="publication-renderer-source"
           aria-hidden="true"
         >
+<Suspense fallback={null}>
           <ThreeScene
             {...props}
             ref={publicationRef}
@@ -215,6 +232,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
             onSelectionContext={() => undefined}
             onSelectionPositions={() => undefined}
           />
+          </Suspense>
         </div>
       )}
     </>;
