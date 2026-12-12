@@ -35,7 +35,7 @@ def test_notebook_viewer_validates_layout_and_port():
 
 
 def test_notebook_viewer_keeps_idle_connections_open():
-    from pqviewer.cli import KEEP_ALIVE_SECONDS
+    from pqviewer.app import KEEP_ALIVE_SECONDS
 
     viewer = view(EXAMPLE)
     try:

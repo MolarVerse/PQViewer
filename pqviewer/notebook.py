@@ -11,8 +11,7 @@ from typing import Any
 
 import uvicorn
 
-from .app import create_app
-from .cli import KEEP_ALIVE_SECONDS
+from .app import KEEP_ALIVE_SECONDS, create_app
 
 
 class NotebookViewer:

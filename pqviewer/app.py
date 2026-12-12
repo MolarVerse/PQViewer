@@ -28,6 +28,8 @@ from .recipe import recipe_copy
 from .sources import RunDataset, open_run_dataset
 
 
+# Phones over a VPN pause often; reconnecting costs a full round trip.
+KEEP_ALIVE_SECONDS = 75
 TRAJECTORY_ENV = "PQVIEWER_TRAJECTORY"
 ENERGY_ENV = "PQVIEWER_ENERGY"
 INFO_ENV = "PQVIEWER_INFO"

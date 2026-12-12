@@ -23,6 +23,7 @@ from pqviewer.app import (
     ENERGY_ENV,
     FORCES_ENV,
     INFO_ENV,
+    KEEP_ALIVE_SECONDS,
     MOLDESCRIPTOR_ENV,
     RECIPE_ENV,
     TOPOLOGY_ENV,
@@ -36,8 +37,6 @@ from pqviewer.recipe import is_figure_recipe_path, open_figure_recipe_dataset
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
-# Phones over a VPN pause often; reconnecting costs a full round trip.
-KEEP_ALIVE_SECONDS = 75
 LOG_LEVEL_ENV = "PQVIEWER_LOG_LEVEL"
 HOST_ENV = "PQVIEWER_HOST"
 PORT_ENV = "PQVIEWER_PORT"
