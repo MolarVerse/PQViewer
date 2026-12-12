@@ -154,6 +154,9 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     const selectRef = useRef(onSelect);
     const selectManyRef = useRef(onSelectMany);
     const errorRef = useRef(onEngineError);
+    const sceneInfoRef = useRef(onSceneInfo);
+    const selectionContextRef = useRef(onSelectionContext);
+    const selectionPositionsRef = useRef(onSelectionPositions);
     const keyboardSelectionRef = useRef<AtomSelection | null>(null);
     const keyboardInstanceRef = useRef<number | null>(null);
     const pendingCameraRef = useRef<SceneCameraState | null>(null);
@@ -165,6 +168,9 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     selectRef.current = onSelect;
     selectManyRef.current = onSelectMany;
     errorRef.current = onEngineError;
+    sceneInfoRef.current = onSceneInfo;
+    selectionContextRef.current = onSelectionContext;
+    selectionPositionsRef.current = onSelectionPositions;
 
     useEffect(() => {
       const host = hostRef.current;
@@ -266,8 +272,8 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         delete host.dataset.sourceFrameIndex;
         host.dataset.atomCount = "0";
         host.dataset.renderMs = "0";
-        onSceneInfo?.(null);
-        onSelectionContext?.(null);
+        sceneInfoRef.current?.(null);
+        selectionContextRef.current?.(null);
         return;
       }
 
@@ -381,7 +387,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       runtime.fitMode = presentation.mode;
       runtime.fitVisibleOnly = presentation.water !== "show" && plan.atoms.length > 0;
       runtime.manifestName = manifest.name;
-      onSelectionContext?.(selectionContextFromDmolModel(manifest, scene));
+      selectionContextRef.current?.(selectionContextFromDmolModel(manifest, scene));
       const info: RenderedSceneInfo = {
         elementColors: [...elements].sort((a, b) => a - b).map((number) => ({
           number, color: dmolElementColor(number) ?? "#65757A",
@@ -393,7 +399,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         velocityTotal: geometry.velocityTotal,
         capabilities: sceneCapabilities(manifest, frame, presentation, preparedTopology),
       };
-      onSceneInfo?.(info);
+      sceneInfoRef.current?.(info);
 
       const fitKey = [
         manifest.name,
@@ -443,8 +449,6 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       forceScale,
       frame,
       manifest,
-      onSceneInfo,
-      onSelectionContext,
       preparedTopology,
       presentation,
       resetSignal,
@@ -458,20 +462,19 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     useEffect(() => {
       const runtime = runtimeRef.current;
       if (!runtime?.scene) {
-        onSelectionPositions?.(null);
+        selectionPositionsRef.current?.(null);
         return;
       }
       updateSelectionShape(runtime, selectedAtoms, appearance);
       updateKeyboardShape(runtime, keyboardSelection, appearance);
       runtime.viewer.render();
-      onSelectionPositions?.(
+      selectionPositionsRef.current?.(
         selectedDmolPositions(runtime.scene, selectedAtoms),
       );
     }, [
       appearance,
       frame,
       keyboardSelection,
-      onSelectionPositions,
       presentation,
       selectedAtoms,
       runtimeVersion,

@@ -5,6 +5,7 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Phones stay cool when PQViewer is idle: the 3D view no longer redraws itself about 10 times a second. Playback over slow links no longer cancels and fetches the same frames again.
 - The PQViewer web app loads much faster over slow links (mobile, Tailscale): responses are compressed (about 3× less data) and the browser keeps the app's files instead of asking again on every visit.
 
 ## [0.5.0] - 2026-12-04

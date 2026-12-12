@@ -322,6 +322,28 @@ describe("FrameCache", () => {
     await expect(latest).resolves.toMatchObject({ header: { arrays: [] } });
   });
 
+  it("keeps pending playback prefetches that are still ahead", async () => {
+    const aborted: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((input: string | URL | Request, init?: RequestInit) => (
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted.push(String(input));
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      })
+    )));
+
+    const cache = new FrameCache();
+    cache.prefetch(1, 10);
+    cache.prefetch(2, 10);
+    cache.prefetch(3, 10);
+    void cache.get(5).catch(() => {});
+    cache.cancelPendingExcept([2, 3, 4]);
+
+    expect(aborted).toEqual(["/api/frames/1", "/api/frames/5"]);
+    cache.clear();
+  });
+
   it("evicts least-recently-used frames at the frame limit", async () => {
     const fetch = vi.fn((_input: string | URL | Request) => Promise.resolve(
       new Response(emptyFramePacket(), { status: 200 }),
