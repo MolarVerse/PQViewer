@@ -23,6 +23,7 @@ from pqviewer.app import (
     ENERGY_ENV,
     FORCES_ENV,
     INFO_ENV,
+    KEEP_ALIVE_SECONDS,
     MOLDESCRIPTOR_ENV,
     RECIPE_ENV,
     TOPOLOGY_ENV,
@@ -218,6 +219,7 @@ def main(argv: list[str] | None = None) -> None:
             port=args.port,
             log_level=server_log_level,
             access_log=args.log_level == "debug",
+            timeout_keep_alive=KEEP_ALIVE_SECONDS,
         )
         try:
             uvicorn.Server(config).run(sockets=[listener])
