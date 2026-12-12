@@ -15,12 +15,14 @@ import {
   nextKeyboardAtomCursor,
   sceneCapabilities,
   selectedDisplayedPosition,
-  type MoleculeSceneHandle,
-  type MoleculeSceneProps,
-  type RenderedSceneInfo,
-  type SceneCameraState,
-  type TrajectoryOverlays,
-  type ViewPreset,
+} from "../sceneShared";
+import type {
+  MoleculeSceneHandle,
+  MoleculeSceneProps,
+  RenderedSceneInfo,
+  SceneCameraState,
+  TrajectoryOverlays,
+  ViewPreset,
 } from "../MoleculeScene";
 import {
   type CoordinationPolyhedron,
@@ -127,6 +129,14 @@ const DARK_PALETTE = {
 const MAX_SELECTION_MARKERS = 512;
 const MAX_SURFACE_ATOMS = 20_000;
 
+let dmolModule: Promise<typeof import("3dmol")> | null = null;
+
+/** Start downloading 3Dmol; the first call happens while the app loads its data. */
+export function loadDmol(): Promise<typeof import("3dmol")> {
+  dmolModule ??= import("3dmol");
+  return dmolModule;
+}
+
 export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProps>(
   function ThreeDmolScene({
     manifest,
@@ -178,7 +188,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       let disposed = false;
       let observer: ResizeObserver | null = null;
 
-      void import("3dmol")
+      void loadDmol()
         .then((dmol) => {
           if (disposed) return;
           const viewer = dmol.createViewer(host, {
