@@ -2107,6 +2107,8 @@ test("keeps camera controls live in the Export inspector", async ({ page }) => {
     name: "Help",
   })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /^Show status/ })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Fit", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
