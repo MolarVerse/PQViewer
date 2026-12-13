@@ -76,6 +76,9 @@ interface DmolRuntime {
   selectionShape: GLShape | null;
   keyboardShape: GLShape | null;
   surfaceVersion: number;
+  // 3Dmol redraws inside setBackgroundColor and removeAllSurfaces, so call them only on change.
+  background: string;
+  hasSurface: boolean;
   pickSerial: number;
   pointer: Pick<PointerEvent, "pointerType" | "shiftKey" | "metaKey" | "ctrlKey">;
 }
@@ -213,6 +216,8 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
             fitVisibleOnly: false,
             manifestName: "",
             fittedKey: "",
+            background: "",
+            hasSurface: false,
             lastResetSignal: -1,
             lastViewSignal: -1,
             selectionShape: null,
@@ -312,7 +317,10 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       if (!activeModel) throw new Error("3Dmol model creation failed");
 
       runtime.viewer.removeAllShapes();
-      runtime.viewer.removeAllSurfaces();
+      if (runtime.hasSurface) {
+        runtime.viewer.removeAllSurfaces();
+        runtime.hasSurface = false;
+      }
       runtime.selectionShape = null;
       runtime.keyboardShape = null;
       if (!canUpdateCoordinates || runtime.styleKey !== styleKey) {
@@ -342,7 +350,10 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         forces,
         velocities,
       );
-      runtime.viewer.setBackgroundColor(palette.background, 1);
+      if (runtime.background !== palette.background) {
+        runtime.viewer.setBackgroundColor(palette.background, 1);
+        runtime.background = palette.background;
+      }
       addBondShape(runtime.viewer, plan.shapeBondSegments, presentation, palette.bond);
       addCellShape(runtime.viewer, plan.cellSegments, palette.cell);
       addCollisionShape(runtime.viewer, plan.collisionSegments, palette.collision);
@@ -368,6 +379,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         : 0;
       if (presentation.mode === "surface" && plan.atoms.length <= MAX_SURFACE_ATOMS) {
         const version = ++runtime.surfaceVersion;
+        runtime.hasSurface = true;
         const surface = runtime.viewer.addSurface(
           "VDW",
           { color: "#BCD4D8", opacity: 0.26 },
@@ -407,14 +419,23 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         forceTotal: geometry.forceTotal,
         velocityCount: geometry.velocityInstances.length,
         velocityTotal: geometry.velocityTotal,
-        capabilities: sceneCapabilities(manifest, frame, presentation, preparedTopology),
+        capabilities: sceneCapabilities(manifest, frame, presentation, preparedTopology, scene),
       };
       sceneInfoRef.current?.(info);
 
+      // The layout key minus per-frame bonds and image shifts, so playback keeps the camera.
       const fitKey = [
-        manifest.name,
+        manifest.dataset_generation ?? manifest.name,
         manifest.topology.atom_count,
-        plan.layoutKey,
+        scene.visibleAtoms.length,
+        scene.images.length,
+        presentation.water,
+        presentation.hydrogens ? 1 : 0,
+        presentation.bonds ? 1 : 0,
+        presentation.metalLinkerBonds ? 1 : 0,
+        presentation.color,
+        manifest.topology.residues?.length ?? 0,
+        viewPreset,
         presentation.mode === "ribbon" ? "ribbon" : "structure",
         plan.cellSegments.length,
       ].join("|");

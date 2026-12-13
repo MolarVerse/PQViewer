@@ -56,13 +56,15 @@ export function sceneCapabilities(
   frame: FrameData | null,
   presentation?: ScenePresentation,
   preparedTopology?: PreparedTopology | null,
+  preparedScene?: PreparedScene | null,
 ): SceneCapabilities {
-  const water = detectWaterAtoms(manifest, frame).size > 0;
+  // A prepared scene already knows its water; inferring bonds again costs O(N²) per frame.
+  const model = preparedScene ?? (presentation
+    ? prepareScene(manifest, frame, presentation, preparedTopology)
+    : null);
+  const water = (model?.waterAtoms ?? detectWaterAtoms(manifest, frame)).size > 0;
   const ribbon = backboneResidues(manifest).length >= 3;
   const periodic = hasFrameCell(frame) && framePbc(frame).some(Boolean);
-  const model = presentation
-    ? prepareScene(manifest, frame, presentation, preparedTopology)
-    : null;
   return buildSceneCapabilities(
     manifest,
     water,

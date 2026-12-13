@@ -1,7 +1,11 @@
+import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
-const THREE_CORE = fileURLToPath(new URL("./node_modules/three/build/three.core.js", import.meta.url));
+// Real path, so a symlinked node_modules cannot load a second copy of three.js.
+const THREE_CORE = realpathSync(
+  fileURLToPath(new URL("./node_modules/three/build/three.core.js", import.meta.url)),
+);
 
 // Startup code only needs three.js math and geometry, which live in three.core.js.
 // Only the fallback renderer needs the WebGL renderer, so it loads on demand.

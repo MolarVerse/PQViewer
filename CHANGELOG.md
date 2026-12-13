@@ -5,6 +5,7 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Trajectory playback is about 3× smoother on phones: the view no longer redraws twice and re-detects water on every frame, and the camera no longer re-fits itself while the movie plays (276 atoms: 11 → 31 frames in 5 s; 3000 atoms: 6 → 22 frames, longest freeze 2.4 s → 0.16 s on a phone-speed CPU).
 - PQViewer opens faster on phones: it downloads 432 KB instead of 549 KB at startup, and fetches the 3D engine while it loads the data (first view 6.6 s → 5.2 s at 1 Mbit/s). The second renderer, used only for figure export and as a fallback, loads when it is needed.
 - Requests after a pause of more than 5 seconds no longer wait one extra round trip: the server keeps idle connections open for 75 seconds.
 - Phones stay cool when PQViewer is idle: the 3D view no longer redraws itself about 10 times a second. Playback over slow links no longer cancels and fetches the same frames again.
