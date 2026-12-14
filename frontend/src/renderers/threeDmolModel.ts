@@ -295,28 +295,6 @@ export function selectionContextFromDmolModel(
   };
 }
 
-export function selectedDmolPositions(
-  model: PreparedScene,
-  selections: readonly AtomSelection[],
-): Float64Array | null {
-  const positions = new Float64Array(selections.length * 3);
-  for (let index = 0; index < selections.length; index += 1) {
-    const selection = selections[index];
-    if (selection.atom < 0 || selection.atom >= model.count) return null;
-    const atomOffset = selection.atom * 3;
-    const relative: CellOffset = [
-      selection.image[0] - (model.baseImages[atomOffset] ?? 0),
-      selection.image[1] - (model.baseImages[atomOffset + 1] ?? 0),
-      selection.image[2] - (model.baseImages[atomOffset + 2] ?? 0),
-    ];
-    const translation = imageTranslation(relative, model.basis);
-    positions[index * 3] = model.positions[atomOffset] + translation.x;
-    positions[index * 3 + 1] = model.positions[atomOffset + 1] + translation.y;
-    positions[index * 3 + 2] = model.positions[atomOffset + 2] + translation.z;
-  }
-  return positions;
-}
-
 function buildCellSegments(model: PreparedScene): Segment[] {
   if (!model.basis) return [];
   const segments: Segment[] = [];

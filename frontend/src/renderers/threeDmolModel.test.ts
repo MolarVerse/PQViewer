@@ -4,7 +4,6 @@ import { prepareScene } from "../scene/model";
 import type { FrameData, Manifest, ScenePresentation } from "../types";
 import {
   buildDmolScenePlan,
-  selectedDmolPositions,
   selectionFromDmolAtom,
 } from "./threeDmolModel";
 
@@ -141,10 +140,6 @@ describe("3Dmol scene plan", () => {
     ]);
     expect(plan.atoms.map(selectionFromDmolAtom)).toEqual(plan.selections);
     expect(plan.shapeBondSegments).toHaveLength(0);
-    const positiveImage = plan.selections.find(({ image }) => image[0] === 1)!;
-    expect(selectedDmolPositions(scene, [positiveImage])).toEqual(
-      new Float64Array([4, 0, 0]),
-    );
   });
 
   it("marks close nonbonded contacts without confusing bonds for collisions", () => {

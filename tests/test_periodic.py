@@ -14,7 +14,6 @@ from pqviewer.packet import encode_frame
 from pqviewer.periodic import (
     apply_image_shifts,
     centered_image_shifts,
-    centered_wrap,
     reverse_unwrap_image_step,
     unwrap_image_step,
 )
@@ -45,7 +44,7 @@ def test_unwrap_restarts_across_a_vacuum_boundary() -> None:
     np.testing.assert_array_equal(reverse, [[0, 0, 0]])
 
 
-def test_centered_wrap_uses_half_open_bounds_and_partial_pbc() -> None:
+def test_centered_image_shifts_use_half_open_bounds_and_partial_pbc() -> None:
     cell = Cell(10, 20, 30)
     fractional = np.array([
         [0.5, -0.5, 1.5],
@@ -55,7 +54,8 @@ def test_centered_wrap_uses_half_open_bounds_and_partial_pbc() -> None:
     positions = fractional * np.asarray(cell.box_lengths)
     source = positions.copy()
 
-    wrapped, shifts = centered_wrap(cell, positions, (True, False, True))
+    shifts = centered_image_shifts(cell, positions, (True, False, True))
+    wrapped = apply_image_shifts(cell, positions, shifts)
 
     np.testing.assert_array_equal(
         shifts,
@@ -69,7 +69,7 @@ def test_centered_wrap_uses_half_open_bounds_and_partial_pbc() -> None:
     assert shifts.dtype == np.int32
 
 
-def test_centered_wrap_preserves_values_adjacent_to_half_cell_bounds() -> None:
+def test_centered_image_shifts_preserve_values_adjacent_to_half_cell_bounds() -> None:
     cell = Cell(1, 1, 1)
     fractional = np.array([
         [np.nextafter(0.5, -np.inf), 0.5, np.nextafter(0.5, np.inf)],
@@ -77,7 +77,7 @@ def test_centered_wrap_preserves_values_adjacent_to_half_cell_bounds() -> None:
     ])
     positions = fractional.copy()
 
-    _, shifts = centered_wrap(cell, positions, (True, True, True))
+    shifts = centered_image_shifts(cell, positions, (True, True, True))
 
     np.testing.assert_array_equal(
         shifts,
@@ -114,7 +114,7 @@ def test_encode_frame_recomputes_shifts_after_float32_positions() -> None:
     np.testing.assert_array_equal(packet_shifts, [[-1, 0, 0]])
 
 
-def test_centered_wrap_respects_a_triclinic_origin() -> None:
+def test_centered_image_shifts_respect_a_triclinic_origin() -> None:
     cell = Cell(8, 9, 10, 80, 95, 75)
     origin = np.array([0.25, -0.25, 0.0])
     fractional = np.array([
@@ -124,12 +124,13 @@ def test_centered_wrap_respects_a_triclinic_origin() -> None:
     ])
     positions = fractional @ cell.box_matrix.T
 
-    wrapped, shifts = centered_wrap(
+    shifts = centered_image_shifts(
         cell,
         positions,
         (True, True, True),
         origin=origin,
     )
+    wrapped = apply_image_shifts(cell, positions, shifts)
     wrapped_fractional = fractional + shifts
 
     np.testing.assert_allclose(

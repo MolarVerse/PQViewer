@@ -27,7 +27,6 @@ import {
   runRdfAnalysis,
 } from "./api";
 import type { RdfAnalysisResult } from "./api";
-import { searchCommandActions } from "./commandSearch";
 import { MeasurementPlot, PlotShelf } from "./MeasurementPlot";
 import {
   calculateMeasurementComparison,
@@ -4058,22 +4057,6 @@ export function shouldNormalizePolyhedra(
   return mode === "polyhedra" && available === false && !recipeApplying;
 }
 
-export function filterCommandActions<T extends { label: string; keywords?: string; breadcrumb?: string; detail?: string; disabled?: boolean }>(
-  actions: readonly T[],
-  query: string,
-): T[] {
-  const searchable = actions.map((action, index) => ({
-    id: `command-${index}`,
-    action,
-    label: action.label,
-    keywords: action.keywords,
-    breadcrumb: action.breadcrumb,
-    detail: action.detail,
-    disabled: action.disabled,
-  }));
-  return searchCommandActions(searchable, query).map(({ action }) => action);
-}
-
 function FigureSheet({
   output,
   selectedCount,
@@ -6230,60 +6213,6 @@ function representationLabel(mode: RepresentationMode): string {
     polyhedra: "Polyhedra",
     surface: "Surface",
   } as const)[mode];
-}
-
-interface SceneProfileOption {
-  profile: Exclude<SceneProfile, "auto" | "custom">;
-  label: string;
-  available: boolean;
-  reason?: string;
-}
-
-function sceneProfileOptions(
-  capabilities: SceneCapabilities,
-  cellAvailable: boolean,
-  trajectoryAvailable: boolean,
-): SceneProfileOption[] {
-  return [
-    { profile: "molecule", label: "Molecule", available: true },
-    {
-      profile: "protein",
-      label: "Protein",
-      available: capabilities.ribbon,
-      reason: capabilities.ribbonReason,
-    },
-    {
-      profile: "liquid",
-      label: "Liquid",
-      available: cellAvailable && capabilities.water,
-      reason: capabilities.water ? "Periodic cell required" : "Solvent required",
-    },
-    {
-      profile: "crystal",
-      label: "Crystal",
-      available: cellAvailable,
-      reason: "Periodic cell required",
-    },
-    {
-      profile: "mof",
-      label: "MOF",
-      available: cellAvailable,
-      reason: "Periodic cell required",
-    },
-    {
-      profile: "trajectory",
-      label: "Trajectory",
-      available: trajectoryAvailable,
-      reason: "Multiple frames required",
-    },
-  ];
-}
-
-function sceneProfileLabel(
-  profile: Exclude<SceneProfile, "custom">,
-): string {
-  if (profile === "mof") return "MOF";
-  return profile.charAt(0).toUpperCase() + profile.slice(1);
 }
 
 export function autoProfile(

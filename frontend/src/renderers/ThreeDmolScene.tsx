@@ -43,7 +43,6 @@ import type { AtomSelection, CellOffset, ScenePresentation } from "../types";
 import {
   buildDmolScenePlan,
   dmolElementColor,
-  selectedDmolPositions,
   selectionContextFromDmolModel,
   selectionFromDmolAtom,
   type DmolAtomRecord,
@@ -158,7 +157,6 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     onSelectMany,
     onSceneInfo,
     onSelectionContext,
-    onSelectionPositions,
     onEngineError,
   }, ref) {
     const hostRef = useRef<HTMLDivElement>(null);
@@ -169,7 +167,6 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     const errorRef = useRef(onEngineError);
     const sceneInfoRef = useRef(onSceneInfo);
     const selectionContextRef = useRef(onSelectionContext);
-    const selectionPositionsRef = useRef(onSelectionPositions);
     const keyboardSelectionRef = useRef<AtomSelection | null>(null);
     const keyboardInstanceRef = useRef<number | null>(null);
     const pendingCameraRef = useRef<SceneCameraState | null>(null);
@@ -183,7 +180,6 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     errorRef.current = onEngineError;
     sceneInfoRef.current = onSceneInfo;
     selectionContextRef.current = onSelectionContext;
-    selectionPositionsRef.current = onSelectionPositions;
 
     useEffect(() => {
       const host = hostRef.current;
@@ -492,10 +488,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
 
     useEffect(() => {
       const runtime = runtimeRef.current;
-      if (!runtime?.scene) {
-        selectionPositionsRef.current?.(null);
-        return;
-      }
+      if (!runtime?.scene) return;
       const hadMarkers = runtime.selectionShape !== null || runtime.keyboardShape !== null;
       updateSelectionShape(runtime, selectedAtoms, appearance);
       updateKeyboardShape(runtime, keyboardSelection, appearance);
@@ -503,9 +496,6 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       if (hadMarkers || runtime.selectionShape !== null || runtime.keyboardShape !== null) {
         runtime.viewer.render();
       }
-      selectionPositionsRef.current?.(
-        selectedDmolPositions(runtime.scene, selectedAtoms),
-      );
     }, [
       appearance,
       frame,
@@ -726,9 +716,6 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     }, [runtimeVersion]);
 
     useImperativeHandle(ref, () => ({
-      exportPng: async () => {
-        throw new Error("Publication export is provided by the renderer facade");
-      },
       exportFigure: async () => {
         throw new Error("Publication export is provided by the renderer facade");
       },

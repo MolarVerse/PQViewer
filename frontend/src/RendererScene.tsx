@@ -15,7 +15,6 @@ import type {
   MoleculeSceneProps,
   SceneCameraState,
 } from "./MoleculeScene";
-import type { PngExportOptions } from "./scene/pngExport";
 import { ThreeDmolScene } from "./renderers/ThreeDmolScene";
 
 import { autoMotifs } from "./scene/autoMotifs";
@@ -40,8 +39,7 @@ export type RendererEngineId = "3dmol" | "three";
 
 interface PublicationRequest {
   id: number;
-  kind: "png" | "figure";
-  options: PngExportOptions | FigureExportOptions;
+  options: FigureExportOptions;
   camera: SceneCameraState;
   resolve: (blob: Blob) => void;
   reject: (reason: Error) => void;
@@ -81,15 +79,12 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
     publicationRequestRef.current = publicationRequest;
 
     const exportWithPublicationRenderer = useCallback((
-      kind: PublicationRequest["kind"],
-      options: PngExportOptions | FigureExportOptions,
+      options: FigureExportOptions,
     ): Promise<Blob> => {
       if (engine === "three") {
         const scene = interactiveRef.current;
         if (!scene) return Promise.reject(new Error("The molecular scene is not ready"));
-        return kind === "png"
-          ? scene.exportPng(options as PngExportOptions)
-          : scene.exportFigure(options as FigureExportOptions);
+        return scene.exportFigure(options);
       }
       if (props.presentation.mode === "surface") {
         return Promise.reject(
@@ -120,7 +115,6 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
         }, 60_000);
         const request: PublicationRequest = {
           id,
-          kind,
           options,
           camera,
           resolve,
@@ -134,8 +128,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
     }, [engine, props.presentation.mode]);
 
     useImperativeHandle(ref, () => ({
-      exportPng: (options) => exportWithPublicationRenderer("png", options),
-      exportFigure: (options) => exportWithPublicationRenderer("figure", options),
+      exportFigure: (options) => exportWithPublicationRenderer(options),
       captureCamera: () => {
         const scene = interactiveRef.current;
         if (!scene) throw new Error("The molecular scene is not ready");
@@ -164,9 +157,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
         setPublicationRequest(null);
         return;
       }
-      const operation = request.kind === "png"
-        ? scene.exportPng(request.options as PngExportOptions)
-        : scene.exportFigure(request.options as FigureExportOptions);
+      const operation = scene.exportFigure(request.options);
       void operation
         .then(request.resolve, (reason: unknown) => {
           request.reject(
@@ -230,7 +221,6 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
               if (info) setPublicationReady(publicationRequest.id);
             }}
             onSelectionContext={() => undefined}
-            onSelectionPositions={() => undefined}
           />
           </Suspense>
         </div>
