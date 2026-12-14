@@ -450,6 +450,27 @@ export function prepareFrameGeometry(
   };
 }
 
+/** Force and velocity arrows only; the 3Dmol renderer draws bonds itself. */
+export function prepareFrameVectors(
+  model: PreparedScene,
+  presentation: ScenePresentation,
+  forces: Float32Array | null,
+  velocities: Float32Array | null = null,
+): Pick<FrameGeometryPlan, "forceInstances" | "forceTotal" | "velocityInstances" | "velocityTotal"> {
+  const forceVectors = presentation.forces
+    ? activeVectorInstances(model, forces)
+    : { instances: [], total: 0 };
+  const velocityVectors = presentation.velocities
+    ? activeVectorInstances(model, velocities)
+    : { instances: [], total: 0 };
+  return {
+    forceInstances: forceVectors.instances,
+    forceTotal: forceVectors.total,
+    velocityInstances: velocityVectors.instances,
+    velocityTotal: velocityVectors.total,
+  };
+}
+
 export function usesPointAtoms(presentation: ScenePresentation, atomCount: number): boolean {
   return presentation.mode === "lines"
     || atomCount > MAX_ATOM_INSTANCES
@@ -1455,14 +1476,26 @@ function centeredLatticeShift(value: number): number {
   return base + (value - base >= 0.5 ? 1 : 0);
 }
 
-function minimumImageFraction(delta: THREE.Vector3, basis: CellBasis, pbc: Pbc): THREE.Vector3 {
-  const base = delta.clone();
-  if (pbc[0]) base.x -= centeredLatticeShift(base.x);
-  if (pbc[1]) base.y -= centeredLatticeShift(base.y);
-  if (pbc[2]) base.z -= centeredLatticeShift(base.z);
-  const axes = ([0, 1, 2] as const).filter((axis) => pbc[axis]);
-  if (axes.length === 0) return base;
+interface PeriodicFactors {
+  axes: Array<0 | 1 | 2>;
+  q: THREE.Vector3[];
+  r: number[][];
+  orthogonal: boolean;
+}
 
+// The QR factors depend only on the cell, so compute them once per basis and pbc.
+const periodicFactors = new WeakMap<CellBasis, Map<string, PeriodicFactors>>();
+
+function factorsFor(basis: CellBasis, pbc: Pbc): PeriodicFactors {
+  const key = pbc.map(Number).join("");
+  let byPbc = periodicFactors.get(basis);
+  if (!byPbc) {
+    byPbc = new Map();
+    periodicFactors.set(basis, byPbc);
+  }
+  const cached = byPbc.get(key);
+  if (cached) return cached;
+  const axes = ([0, 1, 2] as const).filter((axis) => pbc[axis]);
   const q: THREE.Vector3[] = [];
   const r = Array.from({ length: axes.length }, () => Array(axes.length).fill(0) as number[]);
   axes.forEach((axis, column) => {
@@ -1474,6 +1507,26 @@ function minimumImageFraction(delta: THREE.Vector3, basis: CellBasis, pbc: Pbc):
     r[column][column] = value.length();
     q.push(value.multiplyScalar(1 / r[column][column]));
   });
+  let orthogonal = true;
+  for (let row = 0; row < axes.length; row += 1) {
+    for (let column = row + 1; column < axes.length; column += 1) {
+      if (Math.abs(r[row][column]) > 1e-9 * r[column][column]) orthogonal = false;
+    }
+  }
+  const factors = { axes, q, r, orthogonal };
+  byPbc.set(key, factors);
+  return factors;
+}
+
+function minimumImageFraction(delta: THREE.Vector3, basis: CellBasis, pbc: Pbc): THREE.Vector3 {
+  const base = delta.clone();
+  if (pbc[0]) base.x -= centeredLatticeShift(base.x);
+  if (pbc[1]) base.y -= centeredLatticeShift(base.y);
+  if (pbc[2]) base.z -= centeredLatticeShift(base.z);
+  if (!pbc[0] && !pbc[1] && !pbc[2]) return base;
+  const { axes, q, r, orthogonal } = factorsFor(basis, pbc);
+  // In an orthogonal cell the per-axis wrap above is already the minimum image.
+  if (orthogonal) return base;
 
   const target = toCartesian(base, basis).multiplyScalar(-1);
   const y = q.map((vector) => vector.dot(target));

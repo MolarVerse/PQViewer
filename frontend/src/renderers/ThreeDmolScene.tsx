@@ -33,7 +33,7 @@ import {
 } from "../scene/polyhedra";
 import {
   imageTranslation,
-  prepareFrameGeometry,
+  prepareFrameVectors,
   prepareScene,
   transformDisplayVector,
   type PreparedScene,
@@ -344,7 +344,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       const palette = appearance === "light" ? LIGHT_PALETTE : DARK_PALETTE;
       const forces = frameArray(frame, ["forces", "force"]);
       const velocities = frameArray(frame, ["velocities", "velocity", "vel"]);
-      const geometry = prepareFrameGeometry(
+      const geometry = prepareFrameVectors(
         scene,
         presentation,
         forces,
