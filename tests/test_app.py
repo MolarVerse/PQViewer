@@ -188,6 +188,19 @@ def test_app_starts_empty_and_opens_a_trajectory():
     assert not upload_directory.exists()
 
 
+def test_frames_name_their_dataset_generation():
+    application = create_app()
+
+    with TestClient(application) as client:
+        opened = client.post(
+            "/api/open",
+            files={"files": ("first.xyz", "1\n\nH 0 0 0\n", "text/plain")},
+        )
+        frame = client.get("/api/frames/0")
+
+    assert frame.headers["X-Dataset-Generation"] == opened.json()["dataset_generation"]
+
+
 def test_stale_frame_generation_never_reads_a_replacement_dataset(
     monkeypatch,
 ):

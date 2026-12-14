@@ -1,3 +1,4 @@
+import { takeStartupResponse } from "./startupData";
 import { appApi } from "./runEmbed";
 import type {
   DisplaySeries,
@@ -87,10 +88,11 @@ export interface RdfAnalysisResult {
 }
 
 export async function getManifest(): Promise<Manifest> {
-  const response = await fetch(
-    STATIC_DEMO ? `${STATIC_DEMO_DATA}/manifest.json` : appApi("/api/manifest"),
-    { headers: { Accept: "application/json" } },
-  );
+  const response = (STATIC_DEMO ? null : await takeStartupResponse("manifest"))
+    ?? await fetch(
+      STATIC_DEMO ? `${STATIC_DEMO_DATA}/manifest.json` : appApi("/api/manifest"),
+      { headers: { Accept: "application/json" } },
+    );
   if (!response.ok) throw new Error(await responseMessage(response, "Could not load the trajectory"));
   const manifest = (await response.json()) as Manifest;
   validateManifest(manifest, "The trajectory manifest is incomplete");
@@ -109,9 +111,10 @@ export async function watchTrajectory(generation: string, signal: AbortSignal): 
 
 export async function getInitialRecipe(): Promise<unknown> {
   if (STATIC_DEMO) return null;
-  const response = await fetch(appApi("/api/initial-recipe"), {
-    headers: { Accept: "application/json" },
-  });
+  const response = await takeStartupResponse("recipe")
+    ?? await fetch(appApi("/api/initial-recipe"), {
+      headers: { Accept: "application/json" },
+    });
   if (!response.ok) {
     throw new Error(await responseMessage(response, "Could not load the figure recipe"));
   }
@@ -289,6 +292,11 @@ export async function getFrame(
     parameters.push(`dataset_generation=${encodeURIComponent(datasetGeneration)}`);
   }
   if (coordinates === "unwrapped") parameters.push("coordinates=unwrapped");
+  const startup = index === 0 && coordinates === "source" ? takeStartupResponse("frame0") : null;
+  const early = startup ? await startup : null;
+  if (early && (!datasetGeneration || early.headers.get("X-Dataset-Generation") === datasetGeneration)) {
+    return decodeFrame(await early.arrayBuffer());
+  }
   const query = parameters.length > 0 ? `?${parameters.join("&")}` : "";
   const response = await fetch(appApi(`/api/frames/${index}${query}`), {
     headers: { Accept: "application/octet-stream" },
