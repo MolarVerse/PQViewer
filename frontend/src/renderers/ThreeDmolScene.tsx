@@ -496,9 +496,13 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         selectionPositionsRef.current?.(null);
         return;
       }
+      const hadMarkers = runtime.selectionShape !== null || runtime.keyboardShape !== null;
       updateSelectionShape(runtime, selectedAtoms, appearance);
       updateKeyboardShape(runtime, keyboardSelection, appearance);
-      runtime.viewer.render();
+      // Without markers before or after, the scene effect has already drawn this frame.
+      if (hadMarkers || runtime.selectionShape !== null || runtime.keyboardShape !== null) {
+        runtime.viewer.render();
+      }
       selectionPositionsRef.current?.(
         selectedDmolPositions(runtime.scene, selectedAtoms),
       );
