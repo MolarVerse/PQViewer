@@ -280,6 +280,7 @@ def create_app(
                         status_code=409,
                         detail=STALE_DATASET_DETAIL,
                     )
+                generation = application.state.dataset_generation
                 if coordinates == "source":
                     value = application.state.dataset.get_frame(frame_index)
                 else:
@@ -293,7 +294,8 @@ def create_app(
         return Response(
             frame_encoder(value),
             media_type="application/octet-stream",
-            headers={"Cache-Control": "no-store"},
+            # Lets a frame fetched before the manifest prove which dataset it is from.
+            headers={"Cache-Control": "no-store", "X-Dataset-Generation": generation},
         )
 
     @application.post("/api/refresh")

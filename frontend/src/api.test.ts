@@ -428,3 +428,41 @@ describe("FrameCache", () => {
     ]);
   });
 });
+
+describe("startup data", () => {
+  it("uses a frame the page fetched early when its dataset matches", async () => {
+    const fetch = vi.fn((_input: string | URL | Request) => Promise.resolve(
+      new Response(framePacket(8), { status: 200 }),
+    ));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { __pqviewerStartup: {
+      frame0: Promise.resolve(new Response(framePacket(8), {
+        status: 200,
+        headers: { "X-Dataset-Generation": "gen-a" },
+      })),
+    } });
+
+    await getFrame(0, undefined, "gen-a");
+    expect(fetch).not.toHaveBeenCalled();
+    await getFrame(0, undefined, "gen-a");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches again when the early frame is from another dataset", async () => {
+    const fetch = vi.fn((_input: string | URL | Request) => Promise.resolve(
+      new Response(framePacket(8), { status: 200 }),
+    ));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { __pqviewerStartup: {
+      frame0: Promise.resolve(new Response(framePacket(8), {
+        status: 200,
+        headers: { "X-Dataset-Generation": "gen-old" },
+      })),
+    } });
+
+    await getFrame(0, undefined, "gen-new");
+    expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
+      "/api/frames/0?dataset_generation=gen-new",
+    ]);
+  });
+});
