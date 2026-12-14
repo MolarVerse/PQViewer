@@ -5,6 +5,7 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Playback of large periodic systems uses less CPU per frame: the cell factors are computed once per frame, orthogonal cells skip the lattice search, and unused bond geometry is no longer built (3000 atoms: 26 → 29 frames in 5 s on a phone-speed CPU).
 - Playback draws each frame once instead of twice when no atom is selected (software graphics: 276 atoms 32 → 39 frames, 3000 atoms 22 → 27 frames in 5 s).
 - PQViewer's first view appears sooner on phones: the page starts loading the trajectory and the 3D engine while the app code downloads (4G: 1.7 → 1.5 s; the data is ready one round trip earlier).
 - Trajectory playback is about 3× smoother on phones: the view no longer redraws twice and re-detects water on every frame, and the camera no longer re-fits itself while the movie plays (276 atoms: 11 → 31 frames in 5 s; 3000 atoms: 6 → 22 frames, longest freeze 2.4 s → 0.16 s on a phone-speed CPU).
