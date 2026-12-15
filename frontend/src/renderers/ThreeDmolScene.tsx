@@ -7,6 +7,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import { frameArray } from "../api";
+import { atomSelectionLabel } from "../app/format";
 import {
   MAX_DISPLACEMENT_ATOMS,
   MAX_TRAIL_ATOMS,
@@ -757,7 +758,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     }), [runtimeVersion]);
 
     const keyboardLabel = keyboardSelection
-      ? `${manifest.topology.symbols?.[keyboardSelection.atom] ?? "Atom"} ${keyboardSelection.atom + 1}`
+      ? atomSelectionLabel(manifest, keyboardSelection)
       : "";
 
     return <>

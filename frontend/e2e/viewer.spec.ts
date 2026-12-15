@@ -755,6 +755,9 @@ test("supports pointer and keyboard measurement with linked playback", async ({ 
   await canvas.focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".sr-only[aria-live]").filter({ hasText: "Press Enter" })).toHaveText(
+    /^[A-Z][a-z]?\d+( \([+−0-9abc]+\))?\. Press Enter to toggle selection\.$/,
+  );
   await page.keyboard.press("Enter");
 
   await expect(page.locator(".selection-readout strong")).toContainText("Distance");
