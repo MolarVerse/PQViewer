@@ -64,15 +64,10 @@ function largePeriodicTrajectory(
   return Buffer.from(`${lines.join("\n")}\n`);
 }
 
+// Reopen from disk, as at launch: an uploaded source cannot save figure recipes.
 test.afterEach(async ({ request }) => {
-  const response = await request.post("/api/open", {
-    multipart: {
-      files: {
-        name: path.basename(periodicFixture),
-        mimeType: "chemical/x-xyz",
-        buffer: await readFile(periodicFixture),
-      },
-    },
+  const response = await request.post("/api/open/server", {
+    data: { path: path.relative(repositoryRoot, periodicFixture) },
   });
   expect(response.ok()).toBe(true);
 });

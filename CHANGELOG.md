@@ -6,6 +6,8 @@ user-visible changes.
 ## [Unreleased]
 
 - Screen readers name the periodic image while you browse atoms with the arrow keys, for example "Zn2 (−c)", matching the selection label.
+- Minimum-image distances, angles and dihedrals show values again when atoms are close to half a cell apart, for example Zn1 to Zn2 (−c) in the ZIF-8 example; the plot showed "No valid data" before (#151).
+- The 3D view no longer skips a redraw after the scene changes (the browser console showed "no buffer is bound to enabled attribute").
 
 - New blue-gray dark theme, shared by all PQ apps. Selected buttons are soft gray in light mode.
 
