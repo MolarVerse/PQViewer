@@ -5,6 +5,7 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Playback of large periodic systems with whole-molecule wrapping needs much less CPU per frame: the molecule traversal is built once per structure instead of on every frame.
 - Removed about 3,200 lines of unused code: helpers, test-only shims, 422 unmatched CSS rules and 13 stale screenshot baselines.
 - Playback is smoother for larger systems: each frame now runs the scene update once instead of twice (1500 water atoms: 19 → 34 frames in 5 s, 3000 atoms: 46 → 60 on a phone-speed CPU).
 - Playback of periodic systems with up to 2000 atoms is about 2× smoother on phones: close contacts are found with a grid instead of checking every atom pair, and atoms crossing the cell edge no longer rebuild the 3D model (1500 water atoms: 16 → 36 frames in 5 s on a phone-speed CPU).
