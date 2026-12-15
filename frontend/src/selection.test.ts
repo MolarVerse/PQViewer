@@ -367,6 +367,33 @@ describe("periodic atom measurements", () => {
     if (result.ok) expect(result.value).toBeCloseTo(Math.hypot(0.1, 0.49), 12);
   });
 
+  it("measures atoms near half a cell apart on every axis", () => {
+    const cell = [
+      16.987, 0, 0,
+      0, 16.987, 0,
+      0, 0, 16.987,
+    ];
+    const first = [8.45694, 0.03474, 4.27313];
+    const second = [-0.02449, 8.49304, 12.7352];
+    const expected = Math.hypot(
+      first[0] - second[0],
+      first[1] - second[1],
+      first[2] - second[2],
+    );
+    const selections = [
+      { atom: 0, image: [0, 0, 0] as [number, number, number] },
+      { atom: 1, image: [0, 0, -1] as [number, number, number] },
+    ];
+    const positions = selectedAtomPositions([...first, ...second], selections, cell);
+    expect(positions).not.toBeNull();
+
+    for (const points of [[...first, ...second], [...positions!]]) {
+      const result = measureAtomSelection(points, [0, 1], minimumImage(cell));
+      expect(result).toMatchObject({ ok: true, kind: "distance" });
+      if (result.ok) expect(result.value).toBeCloseTo(expected, 10);
+    }
+  });
+
   it("keeps non-periodic measurements direct even in minimum-image mode", () => {
     const result = measureAtomSelection(
       [0, 0, 0, 3, 4, 0],
