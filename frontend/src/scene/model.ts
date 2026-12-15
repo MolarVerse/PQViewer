@@ -162,10 +162,12 @@ export function prepareScene(
   const positions = transformPositions(coordinates.positions, count, displayTransform, cellCenter);
   const basis = transformBasis(sourceBasis, displayTransform);
   const baseImages = coordinates.baseImages;
-  const visibleAtoms = visibleAtomIndices(atomicNumbers, waterAtoms, presentation);
-  const images = periodicImageOffsets(presentation.images.min, presentation.images.max, pbc, visibleAtoms.length);
-  const { instanceToAtom, instanceImages } = instanceMapping(visibleAtoms, images);
-  const radii = atomicNumbers.map((number) => representationRadius(number, presentation.mode, presentation.atomScale));
+  const { visibleAtoms, images, instanceToAtom, instanceImages, radii } = sceneLayout(
+    topology,
+    presentation,
+    pbc,
+    count,
+  );
 
   return {
     count,
@@ -184,8 +186,60 @@ export function prepareScene(
     instanceToAtom,
     instanceImages,
     radii,
-    backbone: backboneResidues(manifest),
+    backbone: cachedBackboneResidues(manifest),
   };
+}
+
+interface SceneLayout {
+  visibleAtoms: number[];
+  images: CellOffset[];
+  instanceToAtom: Uint32Array;
+  instanceImages: Int8Array;
+  radii: number[];
+}
+
+// Visible atoms, images and radii depend on topology and presentation, not on positions.
+const sceneLayouts = new WeakMap<PreparedTopology, { key: string; layout: SceneLayout }>();
+
+function sceneLayout(
+  topology: PreparedTopology,
+  presentation: ScenePresentation,
+  pbc: Pbc,
+  count: number,
+): SceneLayout {
+  const key = [
+    count,
+    presentation.hydrogens ? 1 : 0,
+    presentation.water,
+    presentation.mode,
+    presentation.atomScale,
+    presentation.images.min.join(","),
+    presentation.images.max.join(","),
+    pbc.map(Number).join(""),
+  ].join("|");
+  const cached = sceneLayouts.get(topology);
+  if (cached?.key === key) return cached.layout;
+  const visibleAtoms = visibleAtomIndices(topology.atomicNumbers, topology.waterAtoms, presentation);
+  const images = periodicImageOffsets(presentation.images.min, presentation.images.max, pbc, visibleAtoms.length);
+  const layout = {
+    visibleAtoms,
+    images,
+    ...instanceMapping(visibleAtoms, images),
+    radii: topology.atomicNumbers.map((number) => representationRadius(number, presentation.mode, presentation.atomScale)),
+  };
+  sceneLayouts.set(topology, { key, layout });
+  return layout;
+}
+
+const backboneCache = new WeakMap<Manifest, BackboneResidue[]>();
+
+function cachedBackboneResidues(manifest: Manifest): BackboneResidue[] {
+  let backbone = backboneCache.get(manifest);
+  if (!backbone) {
+    backbone = backboneResidues(manifest);
+    backboneCache.set(manifest, backbone);
+  }
+  return backbone;
 }
 
 export function prepareTopology(manifest: Manifest, frame: FrameData | null): PreparedTopology | null {
