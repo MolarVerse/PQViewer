@@ -120,14 +120,14 @@ const DEFAULT_LINE_COLORS = Object.freeze([
 
 // Brighter partners of the default line colors for the dark theme; downloads keep the light ones.
 const DARK_LINE_COLORS: Readonly<Record<string, string>> = Object.freeze({
-  "#137f78": "#3ddbd9",
-  "#b35c2e": "#ff832b",
-  "#5468a8": "#78a9ff",
-  "#8b5a91": "#be95ff",
-  "#4f7b45": "#6fdc8c",
-  "#b08524": "#f1c21b",
-  "#366e83": "#5fb3cc",
-  "#9a4d62": "#ff7eb6",
+  "#137f78": "#2cc5c0",
+  "#b35c2e": "#ff9a4d",
+  "#5468a8": "#5b9bff",
+  "#8b5a91": "#b08cff",
+  "#4f7b45": "#4fc878",
+  "#b08524": "#d9b23a",
+  "#366e83": "#6fb7d6",
+  "#9a4d62": "#f06fa5",
 });
 
 export function MeasurementPlot({

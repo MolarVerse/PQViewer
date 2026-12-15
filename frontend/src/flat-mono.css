@@ -64,13 +64,13 @@
   background: var(--surface);
 }
 
-/* ---- focus: 2px accent, inset ------------------------------------------ */
+/* ---- focus: 2px ring, inset ------------------------------------------ */
 .workspace button:focus-visible,
 .workspace select:focus-visible,
 .workspace input:focus-visible,
 .workspace svg:focus-visible,
 .molecule-canvas:focus-visible {
-  outline: 2px solid var(--accent) !important;
+  outline: 2px solid var(--focus-color) !important;
   outline-offset: -2px !important;
 }
 
@@ -80,7 +80,7 @@
   border-bottom: 1px solid var(--line);
 }
 
-/* Task buttons: ghost text; open tool = dark fill (selected). */
+/* Task buttons: ghost text; open tool = selected fill with an accent edge. */
 .tools-button {
   height: 32px;
   border: 1px solid transparent;
@@ -97,9 +97,10 @@
 }
 
 .tools-button[aria-expanded="true"] {
-  border-color: var(--selected, #393939);
-  background: var(--selected, #393939);
+  background: var(--selected);
   color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 /* Open: secondary outline. Export: Carbon primary. */
@@ -121,7 +122,7 @@
   height: 32px;
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: var(--on-selected);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 500;
 }
@@ -129,13 +130,14 @@
 .export-button.render-button:hover:not(:disabled) {
   border-color: var(--accent-dark, #0043ce);
   background: var(--accent-dark, #0043ce);
-  color: var(--on-selected);
+  color: var(--on-accent);
 }
 
 .export-button.render-button[aria-expanded="true"] {
-  border-color: var(--selected, #393939);
-  background: var(--selected, #393939);
+  background: var(--selected);
   color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 /* Disabled primary reads as muted outline, never washed-out fill. */
@@ -290,18 +292,16 @@
   font-size: 14px;
 }
 
-.command-results > button:hover,
-.command-results > button.is-active,
-.command-results > button[aria-selected="true"] {
-  background: var(--surface-soft);
-  box-shadow: inset 2px 0 0 var(--accent) !important;
+.command-results > button:hover {
+  background: var(--hover);
 }
 
-.representation-grid button.is-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-  box-shadow: none;
+.command-results > button.is-active,
+.command-results > button[aria-selected="true"] {
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 2px 0 0 var(--accent) !important;
+  font-weight: 600;
 }
 
 /* ---- sheets, dialogs ------------------------------------------------------------ */
@@ -383,5 +383,26 @@
     width: 44px;
     min-width: 44px;
     padding: 0;
+  }
+}
+
+.canvas-hint .hint-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .canvas-hint .hint-pointer {
+    display: none;
+  }
+
+  .canvas-hint .hint-touch {
+    display: inline;
+  }
+}
+
+/* Seven header actions leave no room for the name on phones; the logo still opens the file list. */
+@media (max-width: 480px) {
+  .pq-app-header .pq-header-identity {
+    display: none;
   }
 }

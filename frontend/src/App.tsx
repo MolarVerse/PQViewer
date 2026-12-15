@@ -3558,8 +3558,10 @@ export default function App() {
           && (
           <div className="canvas-hint" role="status" aria-label="Viewer controls">
             <span><strong>Drag</strong> to rotate</span>
-            <span><strong>Click</strong> an atom to inspect</span>
-            <span><strong>Shift-click</strong> to measure</span>
+            <span className="hint-pointer"><strong>Click</strong> an atom to inspect</span>
+            <span className="hint-pointer"><strong>Shift-click</strong> to measure</span>
+            <span className="hint-touch"><strong>Pinch</strong> to zoom</span>
+            <span className="hint-touch"><strong>Tap</strong> an atom to inspect</span>
             <button type="button" aria-label="Dismiss viewer hint" onClick={() => setCanvasHintDismissed(true)}>
               <Icon name="close" />
             </button>
