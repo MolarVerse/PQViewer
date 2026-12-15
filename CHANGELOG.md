@@ -5,23 +5,31 @@ user-visible changes.
 
 ## [Unreleased]
 
-- Large trajectories need less CPU per frame: visible atoms, image layout, radii and backbone are computed once per structure (24,000 atoms: 42 → 30 ms per frame on a phone-speed CPU).
-- Dark mode: PQViewer follows your system setting, and the sun/moon button in the header picks System, Light or Dark. Exported figures always stay light. The accent color now matches the other PQ apps.
-- Large trajectories play more smoothly: per-atom scene data is built once and reused across frames (24,000 atoms: 104 → 42 ms per frame on a phone-speed CPU).
-- Trajectory playback is 2–3× smoother: frames move the atoms in place instead of rebuilding the 3D scene (24,000 atoms: 280 → 110 ms per frame on a phone-speed CPU).
-- `App.tsx` is about 2,700 lines shorter: its panels moved to `src/panels/` and its helpers to `src/app/`, with no behavior change.
-- Playback of large periodic systems with whole-molecule wrapping needs much less CPU per frame: the molecule traversal is built once per structure instead of on every frame.
-- Removed about 3,200 lines of unused code: helpers, test-only shims, 422 unmatched CSS rules and 13 stale screenshot baselines.
-- Playback is smoother for larger systems: each frame now runs the scene update once instead of twice (1500 water atoms: 19 → 34 frames in 5 s, 3000 atoms: 46 → 60 on a phone-speed CPU).
-- Playback of periodic systems with up to 2000 atoms is about 2× smoother on phones: close contacts are found with a grid instead of checking every atom pair, and atoms crossing the cell edge no longer rebuild the 3D model (1500 water atoms: 16 → 36 frames in 5 s on a phone-speed CPU).
-- Playback of large periodic systems uses less CPU per frame: the cell factors are computed once per frame, orthogonal cells skip the lattice search, and unused bond geometry is no longer built (3000 atoms: 26 → 29 frames in 5 s on a phone-speed CPU).
-- Playback draws each frame once instead of twice when no atom is selected (software graphics: 276 atoms 32 → 39 frames, 3000 atoms 22 → 27 frames in 5 s).
-- PQViewer's first view appears sooner on phones: the page starts loading the trajectory and the 3D engine while the app code downloads (4G: 1.7 → 1.5 s; the data is ready one round trip earlier).
-- Trajectory playback is about 3× smoother on phones: the view no longer redraws twice and re-detects water on every frame, and the camera no longer re-fits itself while the movie plays (276 atoms: 11 → 31 frames in 5 s; 3000 atoms: 6 → 22 frames, longest freeze 2.4 s → 0.16 s on a phone-speed CPU).
-- PQViewer opens faster on phones: it downloads 432 KB instead of 549 KB at startup, and fetches the 3D engine while it loads the data (first view 6.6 s → 5.2 s at 1 Mbit/s). The second renderer, used only for figure export and as a fallback, loads when it is needed.
-- Requests after a pause of more than 5 seconds no longer wait one extra round trip: the server keeps idle connections open for 75 seconds.
-- Phones stay cool when PQViewer is idle: the 3D view no longer redraws itself about 10 times a second. Playback over slow links no longer cancels and fetches the same frames again.
-- The PQViewer web app loads much faster over slow links (mobile, Tailscale): responses are compressed (about 3× less data) and the browser keeps the app's files instead of asking again on every visit.
+## [0.6.0] - 2026-12-15
+
+### Dark mode
+
+- PQViewer follows your system setting. The sun/moon button in the header picks System, Light or Dark. Exported figures always stay light.
+- The accent color now matches the other PQ apps.
+
+### Much smoother playback
+
+Measured on a phone-speed CPU.
+
+- Frames move the atoms in place with 3Dmol 3.0 instead of rebuilding the scene, and per-atom data is reused (24,000 atoms: 281 → 30 ms per frame; 3,000 atoms: 37 → 8 ms).
+- Each frame updates the scene once, and close contacts are found with a grid (1,500 water atoms: 19 → 59 frames in 5 s).
+- The view no longer redraws twice, re-detects water or re-fits the camera on every frame (276 atoms: 11 → 31 frames in 5 s).
+- Phones stay cool when PQViewer is idle.
+
+### Faster loading on slow links
+
+- Responses are compressed (about 3× less data) and the browser keeps the app's files between visits.
+- The first view appears sooner: less code at startup, and the data and 3D engine load in parallel (1 Mbit/s: 6.6 → 5.2 s; 4G: 1.7 → 1.5 s).
+- Requests after a pause no longer wait an extra round trip: idle connections stay open for 75 s.
+
+### Code
+
+- About 3,200 lines of unused code removed, and `App.tsx` is 2,700 lines shorter.
 
 ## [0.5.0] - 2026-12-04
 
