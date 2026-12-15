@@ -5,6 +5,7 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Trajectory playback is 2–3× smoother: frames move the atoms in place instead of rebuilding the 3D scene (24,000 atoms: 280 → 110 ms per frame on a phone-speed CPU).
 - `App.tsx` is about 2,700 lines shorter: its panels moved to `src/panels/` and its helpers to `src/app/`, with no behavior change.
 - Playback of large periodic systems with whole-molecule wrapping needs much less CPU per frame: the molecule traversal is built once per structure instead of on every frame.
 - Removed about 3,200 lines of unused code: helpers, test-only shims, 422 unmatched CSS rules and 13 stale screenshot baselines.
