@@ -4,10 +4,11 @@ import { ELEMENT_SYMBOLS } from "../scientificSelection";
 import {
   cellImageCorners,
   covalentRadius,
+  displayedBondPairs,
   imageTranslation,
   minimumImageBondShift,
+  periodicBondSegments,
   sceneBondSegments,
-  displayedBondPairs,
   unwrapPointNear,
 } from "../scene/model";
 import type {
@@ -55,7 +56,7 @@ export interface DmolAtomRecord {
 export interface DmolScenePlan {
   atoms: DmolAtomRecord[];
   selections: AtomSelection[];
-  bondSegments: Segment[];
+  bondCount: number;
   shapeBondSegments: Segment[];
   boundaryBondCount: number;
   cellSegments: Segment[];
@@ -195,21 +196,28 @@ export function buildDmolScenePlan(
   }
 
   const visibleBonds = displayedBondPairs(model, presentation);
-  const shapeBonds = visibleBonds.filter(([left, right]) => (
-    (presentation.wrap === "atom" || presentation.wrap === "unwrapped")
-    && minimumImageBondShift(
-      model.positions,
-      left,
-      right,
-      model.basis,
-      model.pbc,
-    ).some((value) => value !== 0)
-  ));
-  const shapeBondKeys = new Set(shapeBonds.map(([left, right]) => bondKey(left, right)));
+  const periodicCoordinates = presentation.wrap === "atom" || presentation.wrap === "unwrapped";
+  const shapeBonds: Array<[number, number]> = [];
+  const internalBonds: Array<[number, number]> = [];
+  for (const bond of visibleBonds) {
+    if (
+      periodicCoordinates
+      && minimumImageBondShift(
+        model.positions,
+        bond[0],
+        bond[1],
+        model.basis,
+        model.pbc,
+      ).some((value) => value !== 0)
+    ) {
+      shapeBonds.push(bond);
+    } else {
+      internalBonds.push(bond);
+    }
+  }
   if (presentation.bonds) {
     for (const image of model.images) {
-      for (const [left, right] of visibleBonds) {
-        if (shapeBondKeys.has(bondKey(left, right))) continue;
+      for (const [left, right] of internalBonds) {
         const leftInstance = instanceByAtomImage.get(atomImageKey(left, image));
         const rightInstance = instanceByAtomImage.get(atomImageKey(right, image));
         if (leftInstance === undefined || rightInstance === undefined) continue;
@@ -221,14 +229,21 @@ export function buildDmolScenePlan(
     }
   }
 
-  const bondSegments = sceneBondSegments(model, presentation);
+  const showsBonds = presentation.bonds
+    && presentation.mode !== "spacefill"
+    && presentation.mode !== "ribbon"
+    && presentation.mode !== "polyhedra";
+  const shapeBondSegments = shapeBonds.length === 0 || !showsBonds
+    ? []
+    : sceneBondSegments({ ...model, bonds: shapeBonds }, presentation);
+  const bondCount = showsBonds
+    ? shapeBondSegments.length + countInternalBondSegments(model, internalBonds, presentation)
+    : 0;
   return {
     atoms,
     selections,
-    bondSegments,
-    shapeBondSegments: shapeBonds.length === 0
-      ? []
-      : sceneBondSegments({ ...model, bonds: shapeBonds }, presentation),
+    bondCount,
+    shapeBondSegments,
     boundaryBondCount: shapeBonds.length,
     cellSegments: presentation.cell ? buildCellSegments(model) : [],
     collisionSegments: buildCollisionSegments(model),
@@ -238,7 +253,6 @@ export function buildDmolScenePlan(
       integerArrayHash(model.atomicNumbers),
       model.visibleAtoms.join(","),
       model.images.map((image) => image.join(",")).join(";"),
-      integerArrayHash(model.baseImages),
       atoms.map((atom) => atom.bonds.join(",")).join(";"),
       presentation.water,
       presentation.hydrogens ? 1 : 0,
@@ -248,6 +262,16 @@ export function buildDmolScenePlan(
       manifest.topology.residues?.length ?? 0,
     ].join("|"),
   };
+}
+
+export function syncDmolAtomProperties(
+  modelAtoms: ArrayLike<Pick<DmolAtomRecord, "properties">>,
+  planAtoms: readonly DmolAtomRecord[],
+): void {
+  const count = Math.min(modelAtoms.length, planAtoms.length);
+  for (let index = 0; index < count; index += 1) {
+    modelAtoms[index].properties = planAtoms[index].properties;
+  }
 }
 
 export function selectionFromDmolAtom(
@@ -332,88 +356,227 @@ function buildCellSegments(model: PreparedScene): Segment[] {
   return segments;
 }
 
-function buildCollisionSegments(model: PreparedScene): Segment[] {
-  if (model.visibleAtoms.length > 2_000) return [];
+function countInternalBondSegments(
+  model: PreparedScene,
+  internalBonds: ReadonlyArray<readonly [number, number]>,
+  presentation: ScenePresentation,
+): number {
+  if (internalBonds.length === 0 || model.images.length === 0) return 0;
+  const visible = new Set(model.visibleAtoms);
+  const periodicWrap = presentation.wrap === "atom"
+    && model.basis !== null
+    && model.pbc.some(Boolean);
+  const basis = model.basis;
+  const rec = basis?.reciprocal;
+  const cx = model.cellCenter.x;
+  const cy = model.cellCenter.y;
+  const cz = model.cellCenter.z;
+  let perImage = 0;
+  for (const [a, b] of internalBonds) {
+    if (!visible.has(a) || !visible.has(b)) continue;
+    if (!periodicWrap || !basis || !rec) {
+      perImage += 1;
+      continue;
+    }
+    const aOffset = a * 3;
+    const bOffset = b * 3;
+    const ax = model.positions[aOffset] - cx;
+    const ay = model.positions[aOffset + 1] - cy;
+    const az = model.positions[aOffset + 2] - cz;
+    const bx = model.positions[bOffset] - cx;
+    const by = model.positions[bOffset + 1] - cy;
+    const bz = model.positions[bOffset + 2] - cz;
+    const nearFace = (
+      (model.pbc[0] && (
+        Math.abs(ax * rec[0].x + ay * rec[0].y + az * rec[0].z) >= 0.5 - 1e-8
+        || Math.abs(bx * rec[0].x + by * rec[0].y + bz * rec[0].z) >= 0.5 - 1e-8
+      ))
+      || (model.pbc[1] && (
+        Math.abs(ax * rec[1].x + ay * rec[1].y + az * rec[1].z) >= 0.5 - 1e-8
+        || Math.abs(bx * rec[1].x + by * rec[1].y + bz * rec[1].z) >= 0.5 - 1e-8
+      ))
+      || (model.pbc[2] && (
+        Math.abs(ax * rec[2].x + ay * rec[2].y + az * rec[2].z) >= 0.5 - 1e-8
+        || Math.abs(bx * rec[2].x + by * rec[2].y + bz * rec[2].z) >= 0.5 - 1e-8
+      ))
+    );
+    if (nearFace) {
+      perImage += periodicBondSegments(
+        model.positions,
+        a,
+        b,
+        basis,
+        model.pbc,
+        model.cellCenter,
+      ).length;
+      continue;
+    }
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dz = bz - az;
+    if (dx * dx + dy * dy + dz * dz > 1e-10) perImage += 1;
+  }
+  return perImage * model.images.length;
+}
+
+export function buildCollisionSegments(model: PreparedScene): Segment[] {
+  const visibleCount = model.visibleAtoms.length;
+  if (visibleCount < 2 || visibleCount > 2_000) return [];
   const bonded = new Set(
     model.bonds.map(([left, right]) => left < right
       ? left * model.count + right
       : right * model.count + left),
   );
-  const primary: Segment[] = [];
-  const fractional = model.basis
-    ? fractionalCoordinates(model)
+  const radii = new Float64Array(visibleCount);
+  let maxRadius = 0;
+  for (let index = 0; index < visibleCount; index += 1) {
+    const radius = covalentRadius(model.atomicNumbers[model.visibleAtoms[index]]);
+    radii[index] = radius;
+    if (radius > maxRadius) maxRadius = radius;
+  }
+  const maxCutoff = 1.1 * maxRadius;
+  const basis = model.basis;
+  const fractional = basis ? visibleFractionalCoordinates(model) : null;
+  const reciprocalLengths = basis
+    ? [
+        basis.reciprocal[0].length(),
+        basis.reciprocal[1].length(),
+        basis.reciprocal[2].length(),
+      ] as const
     : null;
-  const reciprocalLengths = model.basis
-    ? model.basis.reciprocal.map((vector) => vector.length())
-    : null;
-  const radii = Float64Array.from(
-    model.atomicNumbers,
-    (atomicNumber) => covalentRadius(atomicNumber),
-  );
-  for (let leftIndex = 0; leftIndex < model.visibleAtoms.length - 1; leftIndex += 1) {
-    const left = model.visibleAtoms[leftIndex];
-    const leftOffset = left * 3;
-    for (let rightIndex = leftIndex + 1; rightIndex < model.visibleAtoms.length; rightIndex += 1) {
-      const right = model.visibleAtoms[rightIndex];
-      if (bonded.has(left < right
-        ? left * model.count + right
-        : right * model.count + left)) continue;
-      const rightOffset = right * 3;
-      const cutoff = 0.55 * (radii[left] + radii[right]);
-      let dx: number;
-      let dy: number;
-      let dz: number;
-      if (model.basis && fractional) {
-        const da = fractional[rightOffset] - fractional[leftOffset];
-        const db = fractional[rightOffset + 1] - fractional[leftOffset + 1];
-        const dc = fractional[rightOffset + 2] - fractional[leftOffset + 2];
-        const nearestA = model.pbc[0] ? da - Math.round(da) : da;
-        const nearestB = model.pbc[1] ? db - Math.round(db) : db;
-        const nearestC = model.pbc[2] ? dc - Math.round(dc) : dc;
-        if (
-          Math.abs(nearestA) > cutoff * reciprocalLengths![0] + 1e-10
-          || Math.abs(nearestB) > cutoff * reciprocalLengths![1] + 1e-10
-          || Math.abs(nearestC) > cutoff * reciprocalLengths![2] + 1e-10
-        ) continue;
-        const from = new THREE.Vector3(
-          model.positions[leftOffset],
-          model.positions[leftOffset + 1],
-          model.positions[leftOffset + 2],
-        );
-        const to = unwrapPointNear(
-          from,
-          new THREE.Vector3(
-            model.positions[rightOffset],
-            model.positions[rightOffset + 1],
-            model.positions[rightOffset + 2],
-          ),
-          model.basis,
-          model.pbc,
-        );
-        dx = to.x - from.x;
-        dy = to.y - from.y;
-        dz = to.z - from.z;
+
+  const binCounts: [number, number, number] = [0, 0, 0];
+  const cellSizes: [number, number, number] = [1, 1, 1];
+  if (basis && reciprocalLengths) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      const step = Math.max(1e-9, (maxCutoff * reciprocalLengths[axis] + 1e-10) * (1 + 1e-6));
+      if (model.pbc[axis]) {
+        binCounts[axis] = step >= 0.5 ? 1 : Math.floor(1 / step);
       } else {
-        dx = model.positions[rightOffset] - model.positions[leftOffset];
-        dy = model.positions[rightOffset + 1] - model.positions[leftOffset + 1];
-        dz = model.positions[rightOffset + 2] - model.positions[leftOffset + 2];
+        cellSizes[axis] = step;
       }
-      const distanceSquared = dx * dx + dy * dy + dz * dz;
-      if (distanceSquared > 0.0025 && distanceSquared < cutoff * cutoff) {
-        const from = new THREE.Vector3(
-          model.positions[leftOffset],
-          model.positions[leftOffset + 1],
-          model.positions[leftOffset + 2],
-        );
-        primary.push({
-          from,
-          to: new THREE.Vector3(from.x + dx, from.y + dy, from.z + dz),
-        });
-        if (primary.length >= 256) break;
+    }
+  } else {
+    const step = Math.max(1e-9, maxCutoff * (1 + 1e-6));
+    cellSizes[0] = step;
+    cellSizes[1] = step;
+    cellSizes[2] = step;
+  }
+
+  let tableSize = 64;
+  while (tableSize < visibleCount * 2) tableSize <<= 1;
+  const mask = tableSize - 1;
+  const head = new Int32Array(tableSize).fill(-1);
+  const next = new Int32Array(visibleCount).fill(-1);
+  const cellA = new Float64Array(visibleCount);
+  const cellB = new Float64Array(visibleCount);
+  const cellC = new Float64Array(visibleCount);
+  const nbrA = [0, 0, 0];
+  const nbrB = [0, 0, 0];
+  const nbrC = [0, 0, 0];
+  const primary: Segment[] = [];
+
+  for (let rightIndex = 0; rightIndex < visibleCount; rightIndex += 1) {
+    const right = model.visibleAtoms[rightIndex];
+    const rightOffset = right * 3;
+    const rightFracOffset = rightIndex * 3;
+    const c0 = fractional ? fractional[rightFracOffset] : model.positions[rightOffset];
+    const c1 = fractional ? fractional[rightFracOffset + 1] : model.positions[rightOffset + 1];
+    const c2 = fractional ? fractional[rightFracOffset + 2] : model.positions[rightOffset + 2];
+    if (!Number.isFinite(c0) || !Number.isFinite(c1) || !Number.isFinite(c2)) continue;
+
+    const binA = gridBin(c0, binCounts[0], cellSizes[0]);
+    const binB = gridBin(c1, binCounts[1], cellSizes[1]);
+    const binC = gridBin(c2, binCounts[2], cellSizes[2]);
+    const lenA = fillNeighborBins(nbrA, binA, binCounts[0]);
+    const lenB = fillNeighborBins(nbrB, binB, binCounts[1]);
+    const lenC = fillNeighborBins(nbrC, binC, binCounts[2]);
+
+    for (let ia = 0; ia < lenA && primary.length < 256; ia += 1) {
+      const na = nbrA[ia];
+      for (let ib = 0; ib < lenB && primary.length < 256; ib += 1) {
+        const nb = nbrB[ib];
+        for (let ic = 0; ic < lenC && primary.length < 256; ic += 1) {
+          const nc = nbrC[ic];
+          const bucket = cellHash(na, nb, nc, mask);
+          for (let leftIndex = head[bucket]; leftIndex !== -1; leftIndex = next[leftIndex]) {
+            if (
+              cellA[leftIndex] !== na
+              || cellB[leftIndex] !== nb
+              || cellC[leftIndex] !== nc
+            ) continue;
+            const left = model.visibleAtoms[leftIndex];
+            if (bonded.has(left < right
+              ? left * model.count + right
+              : right * model.count + left)) continue;
+            const leftOffset = left * 3;
+            const cutoff = 0.55 * (radii[leftIndex] + radii[rightIndex]);
+            let dx: number;
+            let dy: number;
+            let dz: number;
+            if (basis && fractional && reciprocalLengths) {
+              const leftFracOffset = leftIndex * 3;
+              const da = fractional[rightFracOffset] - fractional[leftFracOffset];
+              const db = fractional[rightFracOffset + 1] - fractional[leftFracOffset + 1];
+              const dc = fractional[rightFracOffset + 2] - fractional[leftFracOffset + 2];
+              const nearestA = model.pbc[0] ? da - Math.round(da) : da;
+              const nearestB = model.pbc[1] ? db - Math.round(db) : db;
+              const nearestC = model.pbc[2] ? dc - Math.round(dc) : dc;
+              if (
+                Math.abs(nearestA) > cutoff * reciprocalLengths[0] + 1e-10
+                || Math.abs(nearestB) > cutoff * reciprocalLengths[1] + 1e-10
+                || Math.abs(nearestC) > cutoff * reciprocalLengths[2] + 1e-10
+              ) continue;
+              const from = new THREE.Vector3(
+                model.positions[leftOffset],
+                model.positions[leftOffset + 1],
+                model.positions[leftOffset + 2],
+              );
+              const to = unwrapPointNear(
+                from,
+                new THREE.Vector3(
+                  model.positions[rightOffset],
+                  model.positions[rightOffset + 1],
+                  model.positions[rightOffset + 2],
+                ),
+                basis,
+                model.pbc,
+              );
+              dx = to.x - from.x;
+              dy = to.y - from.y;
+              dz = to.z - from.z;
+            } else {
+              dx = model.positions[rightOffset] - model.positions[leftOffset];
+              dy = model.positions[rightOffset + 1] - model.positions[leftOffset + 1];
+              dz = model.positions[rightOffset + 2] - model.positions[leftOffset + 2];
+            }
+            const distanceSquared = dx * dx + dy * dy + dz * dz;
+            if (distanceSquared > 0.0025 && distanceSquared < cutoff * cutoff) {
+              const from = new THREE.Vector3(
+                model.positions[leftOffset],
+                model.positions[leftOffset + 1],
+                model.positions[leftOffset + 2],
+              );
+              primary.push({
+                from,
+                to: new THREE.Vector3(from.x + dx, from.y + dy, from.z + dz),
+              });
+              if (primary.length >= 256) break;
+            }
+          }
+        }
       }
     }
     if (primary.length >= 256) break;
+
+    cellA[rightIndex] = binA;
+    cellB[rightIndex] = binB;
+    cellC[rightIndex] = binC;
+    const bucket = cellHash(binA, binB, binC, mask);
+    next[rightIndex] = head[bucket];
+    head[bucket] = rightIndex;
   }
+
   if (primary.length === 0) return [];
   return model.images.flatMap((image) => {
     const translation = imageTranslation(image, model.basis);
@@ -424,19 +587,69 @@ function buildCollisionSegments(model: PreparedScene): Segment[] {
   });
 }
 
-function fractionalCoordinates(model: PreparedScene): Float64Array {
-  const result = new Float64Array(model.count * 3);
+function visibleFractionalCoordinates(model: PreparedScene): Float64Array {
+  const visible = model.visibleAtoms;
+  const result = new Float64Array(visible.length * 3);
   const reciprocal = model.basis!.reciprocal;
-  for (let atom = 0; atom < model.count; atom += 1) {
-    const offset = atom * 3;
-    const x = model.positions[offset];
-    const y = model.positions[offset + 1];
-    const z = model.positions[offset + 2];
-    result[offset] = x * reciprocal[0].x + y * reciprocal[0].y + z * reciprocal[0].z;
-    result[offset + 1] = x * reciprocal[1].x + y * reciprocal[1].y + z * reciprocal[1].z;
-    result[offset + 2] = x * reciprocal[2].x + y * reciprocal[2].y + z * reciprocal[2].z;
+  const r0x = reciprocal[0].x;
+  const r0y = reciprocal[0].y;
+  const r0z = reciprocal[0].z;
+  const r1x = reciprocal[1].x;
+  const r1y = reciprocal[1].y;
+  const r1z = reciprocal[1].z;
+  const r2x = reciprocal[2].x;
+  const r2y = reciprocal[2].y;
+  const r2z = reciprocal[2].z;
+  for (let index = 0; index < visible.length; index += 1) {
+    const atomOffset = visible[index] * 3;
+    const fracOffset = index * 3;
+    const x = model.positions[atomOffset];
+    const y = model.positions[atomOffset + 1];
+    const z = model.positions[atomOffset + 2];
+    result[fracOffset] = x * r0x + y * r0y + z * r0z;
+    result[fracOffset + 1] = x * r1x + y * r1y + z * r1z;
+    result[fracOffset + 2] = x * r2x + y * r2y + z * r2z;
   }
   return result;
+}
+
+function gridBin(coord: number, binCount: number, cellSize: number): number {
+  if (binCount === 0) return Math.floor(coord / cellSize);
+  if (binCount === 1) return 0;
+  let wrapped = coord - Math.floor(coord);
+  if (wrapped >= 1) wrapped = 0;
+  const bin = Math.floor(wrapped * binCount);
+  return bin >= binCount ? 0 : bin;
+}
+
+function fillNeighborBins(out: number[], bin: number, count: number): number {
+  if (count === 1) {
+    out[0] = 0;
+    return 1;
+  }
+  if (count === 2) {
+    out[0] = 0;
+    out[1] = 1;
+    return 2;
+  }
+  if (count >= 3) {
+    out[0] = bin === 0 ? count - 1 : bin - 1;
+    out[1] = bin;
+    out[2] = bin === count - 1 ? 0 : bin + 1;
+    return 3;
+  }
+  out[0] = bin - 1;
+  out[1] = bin;
+  out[2] = bin + 1;
+  return 3;
+}
+
+function cellHash(a: number, b: number, c: number, mask: number): number {
+  return (
+    Math.imul(a | 0, 73856093)
+    ^ Math.imul(b | 0, 19349663)
+    ^ Math.imul(c | 0, 83492791)
+  ) & mask;
 }
 
 function proteinSecondaryStructure(
@@ -565,8 +778,4 @@ function integerArrayHash(values: ArrayLike<number>): string {
 
 function atomImageKey(atom: number, image: CellOffset): string {
   return `${atom}:${image[0]}:${image[1]}:${image[2]}`;
-}
-
-function bondKey(left: number, right: number): string {
-  return left < right ? `${left}:${right}` : `${right}:${left}`;
 }
