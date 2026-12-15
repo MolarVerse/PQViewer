@@ -588,6 +588,47 @@ export function sceneBondSegments(
   return segments;
 }
 
+/**
+ * True when a bond is certainly drawn as one straight segment.
+ * A bond shorter than half the narrowest periodic cell width has the direct vector as its only
+ * minimum image; with atom wrapping both ends must also lie strictly inside the cell.
+ */
+export function directBondTest(model: PreparedScene, wrap: ScenePresentation["wrap"]): (a: number, b: number) => boolean {
+  if (wrap !== "atom" && wrap !== "unwrapped") return () => true;
+  const { basis, pbc, positions } = model;
+  if (!basis || !pbc.some(Boolean)) return () => true;
+  let narrowest = Infinity;
+  for (let axis = 0; axis < 3; axis += 1) {
+    if (pbc[axis]) narrowest = Math.min(narrowest, 1 / basis.reciprocal[axis].length());
+  }
+  const limit = 0.5 * narrowest * (1 - 1e-6);
+  const limitSquared = limit * limit;
+  if (wrap === "unwrapped") {
+    return (a, b) => distanceSquared(positions, a, b) < limitSquared;
+  }
+  const r = basis.reciprocal;
+  const c = model.cellCenter;
+  const inside = (atom: number) => {
+    const x = positions[atom * 3] - c.x;
+    const y = positions[atom * 3 + 1] - c.y;
+    const z = positions[atom * 3 + 2] - c.z;
+    for (let axis = 0; axis < 3; axis += 1) {
+      if (!pbc[axis]) continue;
+      const fraction = x * r[axis].x + y * r[axis].y + z * r[axis].z;
+      if (!(Math.abs(fraction) < 0.5 - 1e-6)) return false;
+    }
+    return true;
+  };
+  return (a, b) => distanceSquared(positions, a, b) < limitSquared && inside(a) && inside(b);
+}
+
+function distanceSquared(positions: Float32Array, a: number, b: number): number {
+  const dx = positions[b * 3] - positions[a * 3];
+  const dy = positions[b * 3 + 1] - positions[a * 3 + 1];
+  const dz = positions[b * 3 + 2] - positions[a * 3 + 2];
+  return dx * dx + dy * dy + dz * dz;
+}
+
 export function publicationBondGeometry(
   model: PreparedScene,
   presentation: ScenePresentation,
