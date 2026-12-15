@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Screen readers name the periodic image while you browse atoms with the arrow keys, for example "Zn2 (−c)", matching the selection label.
+
 - New blue-gray dark theme, shared by all PQ apps. Selected buttons are soft gray in light mode.
 
 - Polyhedra have evenly lit faces and sharp edges in both themes; back edges show faintly through the glass.
