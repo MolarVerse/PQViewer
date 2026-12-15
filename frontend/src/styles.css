@@ -1394,7 +1394,7 @@ button.measurement-plot__legend-item:hover {
   border: 0;
   border-radius: 5px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--on-accent-soft);
   font-size: 10px;
   font-weight: 650;
   cursor: pointer;
@@ -1531,7 +1531,7 @@ button.measurement-plot__legend-item:hover {
 
 .canvas-controls > button.is-active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--on-accent-soft);
   font-weight: 650;
 }
 
@@ -1675,6 +1675,7 @@ button.measurement-plot__legend-item:hover {
 
 .selection-bar .measurement-mode[aria-pressed="true"] {
   background: var(--accent-soft);
+  color: var(--on-accent-soft);
 }
 
 .measurement-mode-compact {
@@ -2699,7 +2700,7 @@ button.measurement-plot__legend-item:hover {
 .figure-choice-row button.is-active {
   border-color: color-mix(in srgb, var(--accent) 62%, var(--line));
   background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--on-accent-soft);
 }
 
 .figure-number-grid {
@@ -3220,7 +3221,7 @@ button.measurement-plot__legend-item:hover {
 .periodic-axis-options button.is-active {
   border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--on-accent-soft);
   font-weight: 700;
 }
 
@@ -3590,6 +3591,7 @@ button.measurement-plot__legend-item:hover {
 
 .selection-bar .selection-plot-button[aria-pressed="true"] {
   background: var(--accent-soft);
+  color: var(--on-accent-soft);
 }
 
 @media (max-width: 520px) {
@@ -4057,6 +4059,7 @@ button.measurement-plot__legend-item:hover {
 .pinned-measurements .selection-chip[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
   background: var(--accent-soft);
+  color: var(--on-accent-soft);
 }
 
 .pinned-measurement-remove {
@@ -4345,7 +4348,7 @@ button.measurement-plot__legend-item:hover {
 .cell-axis-row button.is-active {
   border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--on-accent-soft);
   font-weight: 700;
 }
 
@@ -4476,7 +4479,7 @@ button.measurement-plot__legend-item:hover {
 .representation-grid button.is-active {
   border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--on-accent-soft);
   font-weight: 700;
 }
 

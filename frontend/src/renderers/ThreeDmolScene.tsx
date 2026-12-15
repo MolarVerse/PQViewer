@@ -1198,13 +1198,20 @@ function addPolyhedraShape(
   const faceColor = new THREE.Color();
   const facetNormal = new THREE.Vector3();
   const lightDirection = new THREE.Vector3(-0.45, 0.75, 0.48).normalize();
+  const dark = palette === DARK_PALETTE;
+  const hsl = { h: 0, s: 0, l: 0 };
   const vertexColors = Array.from({ length: colors.count }, (_, index) => {
     faceColor.fromBufferAttribute(colors as THREE.BufferAttribute, index);
     if (normal) {
       const tilt = facetNormal.fromBufferAttribute(normal as THREE.BufferAttribute, index)
         .dot(lightDirection);
       // Neighboring faces vary in tint while each metal keeps its own hue.
-      faceColor.offsetHSL(0.055 * tilt, 0.10, 0.12 * tilt);
+      faceColor.offsetHSL(0.055 * tilt, 0.10, (dark ? 0.06 : 0.12) * tilt);
+    }
+    // On a dark background, faces turned from the light would otherwise go nearly black.
+    if (dark) {
+      faceColor.getHSL(hsl);
+      if (hsl.l < 0.5) faceColor.setHSL(hsl.h, hsl.s, 0.5);
     }
     return faceColor.getHex();
   });
