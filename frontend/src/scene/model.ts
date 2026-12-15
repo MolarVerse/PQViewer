@@ -1157,70 +1157,158 @@ function wrapMolecules(
   if (!basis || !pbc.some(Boolean) || groups.length === 0) {
     return wrapPositions(source, count, basis, pbc, cellOrigin);
   }
+  const plan = moleculeWrapPlan(groups, bonds, count);
   const result = new Float32Array(source.subarray(0, count * 3));
-  const grouped = new Set<number>();
-  const point = new THREE.Vector3();
-  const sourceFractions = Array.from({ length: count }, (_, atom) => (
-    toFractional(point.fromArray(source, atom * 3), basis)
-  ));
+  const [r0, r1, r2] = basis.reciprocal;
+  const fractions = new Float64Array(count * 3);
+  for (let atom = 0; atom < count; atom += 1) {
+    const x = source[atom * 3];
+    const y = source[atom * 3 + 1];
+    const z = source[atom * 3 + 2];
+    fractions[atom * 3] = x * r0.x + y * r0.y + z * r0.z;
+    fractions[atom * 3 + 1] = x * r1.x + y * r1.y + z * r1.z;
+    fractions[atom * 3 + 2] = x * r2.x + y * r2.y + z * r2.z;
+  }
+  const orthogonal = factorsFor(basis, pbc).orthogonal;
+  const unwrapped = new Float64Array(count * 3);
+  const delta = new THREE.Vector3();
+  const writeCartesian = (atom: number, fx: number, fy: number, fz: number) => {
+    const [a, b, c] = basis.vectors;
+    result[atom * 3] = a.x * fx + b.x * fy + c.x * fz;
+    result[atom * 3 + 1] = a.y * fx + b.y * fy + c.y * fz;
+    result[atom * 3 + 2] = a.z * fx + b.z * fy + c.z * fz;
+  };
+  const { order, parents, starts } = plan;
+  for (let group = 0; group + 1 < starts.length; group += 1) {
+    const first = starts[group];
+    const last = starts[group + 1];
+    if (first === last) continue;
+    for (let index = first; index < last; index += 1) {
+      const atom = order[index];
+      const parent = parents[index];
+      if (parent < 0) {
+        unwrapped[atom * 3] = fractions[atom * 3];
+        unwrapped[atom * 3 + 1] = fractions[atom * 3 + 1];
+        unwrapped[atom * 3 + 2] = fractions[atom * 3 + 2];
+      } else {
+        delta.set(
+          fractions[atom * 3] - fractions[parent * 3],
+          fractions[atom * 3 + 1] - fractions[parent * 3 + 1],
+          fractions[atom * 3 + 2] - fractions[parent * 3 + 2],
+        );
+        if (orthogonal) {
+          if (pbc[0]) delta.x -= centeredLatticeShift(delta.x);
+          if (pbc[1]) delta.y -= centeredLatticeShift(delta.y);
+          if (pbc[2]) delta.z -= centeredLatticeShift(delta.z);
+        } else {
+          delta.copy(minimumImageFraction(delta, basis, pbc));
+        }
+        unwrapped[atom * 3] = unwrapped[parent * 3] + delta.x;
+        unwrapped[atom * 3 + 1] = unwrapped[parent * 3 + 1] + delta.y;
+        unwrapped[atom * 3 + 2] = unwrapped[parent * 3 + 2] + delta.z;
+      }
+    }
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (const atom of groups[group][1]) {
+      cx += unwrapped[atom * 3];
+      cy += unwrapped[atom * 3 + 1];
+      cz += unwrapped[atom * 3 + 2];
+    }
+    const scale = 1 / groups[group][1].length;
+    const sx = pbc[0] ? centeredLatticeShift(cx * scale - cellOrigin[0]) : 0;
+    const sy = pbc[1] ? centeredLatticeShift(cy * scale - cellOrigin[1]) : 0;
+    const sz = pbc[2] ? centeredLatticeShift(cz * scale - cellOrigin[2]) : 0;
+    for (let index = first; index < last; index += 1) {
+      const atom = order[index];
+      writeCartesian(atom, unwrapped[atom * 3] - sx, unwrapped[atom * 3 + 1] - sy, unwrapped[atom * 3 + 2] - sz);
+    }
+  }
+  for (const atom of plan.ungrouped) {
+    let fx = fractions[atom * 3];
+    let fy = fractions[atom * 3 + 1];
+    let fz = fractions[atom * 3 + 2];
+    if (pbc[0]) fx -= centeredLatticeShift(fx - cellOrigin[0]);
+    if (pbc[1]) fy -= centeredLatticeShift(fy - cellOrigin[1]);
+    if (pbc[2]) fz -= centeredLatticeShift(fz - cellOrigin[2]);
+    writeCartesian(atom, fx, fy, fz);
+  }
+  return result;
+}
+
+interface MoleculeWrapPlan {
+  /** Atoms of all groups, each group in breadth-first order from its first atom. */
+  order: Int32Array;
+  /** Atom each entry is unwrapped from; -1 for a group's anchor. */
+  parents: Int32Array;
+  /** Group g spans order[starts[g]] to order[starts[g + 1]]. */
+  starts: Int32Array;
+  ungrouped: Int32Array;
+}
+
+// The traversal depends only on topology, so build it once per molecule grouping.
+const moleculeWrapPlans = new WeakMap<Array<[number, number[]]>, WeakMap<Array<[number, number]>, MoleculeWrapPlan>>();
+
+function moleculeWrapPlan(
+  groups: Array<[number, number[]]>,
+  bonds: Array<[number, number]>,
+  count: number,
+): MoleculeWrapPlan {
+  let byBonds = moleculeWrapPlans.get(groups);
+  if (!byBonds) {
+    byBonds = new WeakMap();
+    moleculeWrapPlans.set(groups, byBonds);
+  }
+  const cached = byBonds.get(bonds);
+  if (cached) return cached;
   const adjacency = Array.from({ length: count }, () => [] as number[]);
   bonds.forEach(([a, b]) => {
     adjacency[a]?.push(b);
     adjacency[b]?.push(a);
   });
+  const order: number[] = [];
+  const parents: number[] = [];
+  const starts: number[] = [0];
+  const grouped = new Uint8Array(count);
   for (const [, atoms] of groups) {
-    if (atoms.length === 0) continue;
-    atoms.forEach((atom) => grouped.add(atom));
-    const members = new Set(atoms);
-    const unwrapped = new Map<number, THREE.Vector3>();
-    const anchor = atoms[0];
-    unwrapped.set(anchor, sourceFractions[anchor].clone());
-    const queue = [anchor];
-    let cursor = 0;
-    while (cursor < queue.length) {
-      const current = queue[cursor];
-      cursor += 1;
-      const currentPosition = unwrapped.get(current)!;
-      for (const peer of adjacency[current]) {
-        if (!members.has(peer) || unwrapped.has(peer)) continue;
-        const delta = minimumImageFraction(
-          sourceFractions[peer].clone().sub(sourceFractions[current]),
-          basis,
-          pbc,
-        );
-        unwrapped.set(peer, currentPosition.clone().add(delta));
-        queue.push(peer);
+    if (atoms.length > 0) {
+      atoms.forEach((atom) => { grouped[atom] = 1; });
+      const members = new Set(atoms);
+      const parentOf = new Map<number, number>();
+      const anchor = atoms[0];
+      parentOf.set(anchor, -1);
+      const queue = [anchor];
+      for (let cursor = 0; cursor < queue.length; cursor += 1) {
+        const current = queue[cursor];
+        for (const peer of adjacency[current]) {
+          if (!members.has(peer) || parentOf.has(peer)) continue;
+          parentOf.set(peer, current);
+          queue.push(peer);
+        }
+      }
+      for (const atom of atoms) {
+        if (parentOf.has(atom)) continue;
+        parentOf.set(atom, anchor);
+        queue.push(atom);
+      }
+      for (const atom of queue) {
+        order.push(atom);
+        parents.push(parentOf.get(atom)!);
       }
     }
-    for (const atom of atoms) {
-      if (unwrapped.has(atom)) continue;
-      const delta = minimumImageFraction(
-        sourceFractions[atom].clone().sub(sourceFractions[anchor]),
-        basis,
-        pbc,
-      );
-      unwrapped.set(atom, sourceFractions[anchor].clone().add(delta));
-    }
-    const centroid = new THREE.Vector3();
-    atoms.forEach((atom) => centroid.add(unwrapped.get(atom)!));
-    centroid.multiplyScalar(1 / atoms.length);
-    const shift = new THREE.Vector3(
-      pbc[0] ? centeredLatticeShift(centroid.x - cellOrigin[0]) : 0,
-      pbc[1] ? centeredLatticeShift(centroid.y - cellOrigin[1]) : 0,
-      pbc[2] ? centeredLatticeShift(centroid.z - cellOrigin[2]) : 0,
-    );
-    atoms.forEach((atom) => toCartesian(unwrapped.get(atom)!.clone().sub(shift), basis).toArray(result, atom * 3));
+    starts.push(order.length);
   }
-  for (let atom = 0; atom < count; atom += 1) {
-    if (grouped.has(atom)) continue;
-    point.fromArray(source, atom * 3);
-    const fractional = toFractional(point, basis);
-    if (pbc[0]) fractional.x -= centeredLatticeShift(fractional.x - cellOrigin[0]);
-    if (pbc[1]) fractional.y -= centeredLatticeShift(fractional.y - cellOrigin[1]);
-    if (pbc[2]) fractional.z -= centeredLatticeShift(fractional.z - cellOrigin[2]);
-    toCartesian(fractional, basis).toArray(result, atom * 3);
-  }
-  return result;
+  const ungrouped: number[] = [];
+  for (let atom = 0; atom < count; atom += 1) if (!grouped[atom]) ungrouped.push(atom);
+  const plan = {
+    order: Int32Array.from(order),
+    parents: Int32Array.from(parents),
+    starts: Int32Array.from(starts),
+    ungrouped: Int32Array.from(ungrouped),
+  };
+  byBonds.set(bonds, plan);
+  return plan;
 }
 
 function moleculeGroups(
