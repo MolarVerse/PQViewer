@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  compactFrameNumber,
+  frameCountLabel,
+  meaningfulResidueId,
+  noticeDurationMs,
+} from "./app/format";
+import {
   autoProfile,
   canUseRepeatCounts,
   cellOriginForFrame,
-  compactFrameNumber,
   compatibleManifestGrowth,
-  frameCountLabel,
-  frameMetadata,
-  frameMarkPercent,
-  meaningfulResidueId,
-  measureDisplayedPositions,
-  measurementPbc,
-  noticeDurationMs,
   profilePresentation,
   repeatCountsFromImages,
   repeatImages,
@@ -21,9 +19,17 @@ import {
   structureHasChainColor,
   structureHasHydrogens,
   structureHasResidueColor,
-  uniqueAtomIndices,
   usesPeriodicFigureContext,
-} from "./App";
+} from "./app/presentationProfiles";
+import {
+  measureDisplayedPositions,
+  measurementPbc,
+  uniqueAtomIndices,
+} from "./app/selectionHelpers";
+import {
+  frameMarkPercent,
+  frameMetadata,
+} from "./panels/Timeline";
 import type {
   FrameData,
   FrameHeader,
