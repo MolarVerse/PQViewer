@@ -135,8 +135,8 @@ export function buildDmolScenePlan(
     manifest.dataset_generation ?? manifest.name,
     model.count,
     model.instanceToAtom.length,
-    integerArrayHash(model.atomicNumbers),
-    integerArrayHash(model.visibleAtoms),
+    cachedArrayHash(model.atomicNumbers),
+    cachedArrayHash(model.visibleAtoms),
     model.images.map((image) => image.join(",")).join(";"),
     presentation.water,
     presentation.hydrogens ? 1 : 0,
@@ -802,6 +802,18 @@ function hashString(value: string): number {
     hash = (hash * 31 + value.charCodeAt(index)) | 0;
   }
   return Math.abs(hash);
+}
+
+// Topology arrays are reused across frames, so hash each one once.
+const arrayHashes = new WeakMap<object, string>();
+
+function cachedArrayHash(values: number[]): string {
+  let hash = arrayHashes.get(values);
+  if (hash === undefined) {
+    hash = integerArrayHash(values);
+    arrayHashes.set(values, hash);
+  }
+  return hash;
 }
 
 function integerArrayHash(values: ArrayLike<number>): string {

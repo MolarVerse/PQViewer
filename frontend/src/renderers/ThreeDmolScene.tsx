@@ -87,6 +87,8 @@ interface DmolRuntime {
   // the next pointer press turns it back on.
   pickable: boolean;
   planCache: DmolPlanCache;
+  // The current model's atoms; 3Dmol keeps the same objects while frames move in place.
+  modelAtoms: DmolAtomRecord[] | null;
 }
 
 interface SelectionRectangle {
@@ -235,6 +237,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
             },
             pickable: false,
             planCache: createDmolPlanCache(),
+            modelAtoms: null,
           };
           let previousAspect = host.clientWidth / Math.max(1, host.clientHeight);
           observer = new ResizeObserver(() => {
@@ -285,6 +288,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       if (!scene) {
         runtime.viewer.clear();
         runtime.model = null;
+        runtime.modelAtoms = null;
         runtime.scene = null;
         runtime.plan = null;
         runtime.styleKey = "";
@@ -314,6 +318,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       } else {
         runtime.viewer.removeAllModels();
         runtime.model = runtime.viewer.addModel();
+        runtime.modelAtoms = null;
         runtime.model.addAtoms(plan.atoms as AtomSpec[]);
       }
       const activeModel = runtime.model;
@@ -793,7 +798,8 @@ function enableDmolPicking(runtime: DmolRuntime, selectRef: SelectRef): void {
 /** Moves the current model's atoms in place; rebuilds only when 3Dmol cannot. */
 function moveDmolAtoms(runtime: DmolRuntime, planAtoms: readonly DmolAtomRecord[]): void {
   const model = runtime.model!;
-  const atoms = model.selectedAtoms({}) as DmolAtomRecord[];
+  runtime.modelAtoms ??= model.selectedAtoms({}) as DmolAtomRecord[];
+  const atoms = runtime.modelAtoms;
   syncDmolAtomProperties(atoms, planAtoms);
   if (!atomsMoved(atoms, planAtoms)) return;
   if (runtime.pickable) {
@@ -808,7 +814,8 @@ function moveDmolAtoms(runtime: DmolRuntime, planAtoms: readonly DmolAtomRecord[
   if (!(model as GLModel & { syncAtomPositions(): boolean }).syncAtomPositions()) {
     model.setCoordinates([planAtoms.map(({ x, y, z }) => [x, y, z])] as unknown as string, "array");
     void model.setFrame(0);
-    syncDmolAtomProperties(model.selectedAtoms({}) as DmolAtomRecord[], planAtoms);
+    runtime.modelAtoms = model.selectedAtoms({}) as DmolAtomRecord[];
+    syncDmolAtomProperties(runtime.modelAtoms, planAtoms);
   }
 }
 

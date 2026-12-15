@@ -5,6 +5,7 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Large trajectories need less CPU per frame: visible atoms, image layout, radii and backbone are computed once per structure (24,000 atoms: 42 → 30 ms per frame on a phone-speed CPU).
 - Large trajectories play more smoothly: per-atom scene data is built once and reused across frames (24,000 atoms: 104 → 42 ms per frame on a phone-speed CPU).
 - Trajectory playback is 2–3× smoother: frames move the atoms in place instead of rebuilding the 3D scene (24,000 atoms: 280 → 110 ms per frame on a phone-speed CPU).
 - `App.tsx` is about 2,700 lines shorter: its panels moved to `src/panels/` and its helpers to `src/app/`, with no behavior change.

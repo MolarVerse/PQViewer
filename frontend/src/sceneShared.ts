@@ -194,15 +194,27 @@ export function selectedDisplayedPosition(
   return point.add(imageTranslation(relative, model.basis));
 }
 
+// The coordination topology depends on bonds and visible atoms, not on positions.
+const polyhedraTopologies = new WeakMap<object, WeakMap<object, PreparedCoordinationPolyhedraTopology>>();
+
 export function hasRenderablePolyhedra(model: PreparedScene): boolean {
   const request = polyhedraRequest(model);
-  const topology = prepareCoordinationPolyhedraTopology(
-    request.input,
-    {
-      maxCenters: request.maxCenters,
-      centerAtomicNumbers: request.centerAtomicNumbers,
-    },
-  );
+  let byVisible = polyhedraTopologies.get(model.bonds);
+  if (!byVisible) {
+    byVisible = new WeakMap();
+    polyhedraTopologies.set(model.bonds, byVisible);
+  }
+  let topology = byVisible.get(model.visibleAtoms);
+  if (!topology) {
+    topology = prepareCoordinationPolyhedraTopology(
+      request.input,
+      {
+        maxCenters: request.maxCenters,
+        centerAtomicNumbers: request.centerAtomicNumbers,
+      },
+    );
+    byVisible.set(model.visibleAtoms, topology);
+  }
   return hasCoordinationPolyhedra(
     request.input,
     {
