@@ -42,6 +42,8 @@ import {
 import type { AtomSelection, CellOffset, ScenePresentation } from "../types";
 import {
   buildDmolScenePlan,
+  createDmolPlanCache,
+  type DmolPlanCache,
   dmolElementColor,
   selectionContextFromDmolModel,
   selectionFromDmolAtom,
@@ -84,6 +86,7 @@ interface DmolRuntime {
   // 3Dmol 3.0 moves geometry in place only while no atom is clickable: frames turn picking off,
   // the next pointer press turns it back on.
   pickable: boolean;
+  planCache: DmolPlanCache;
 }
 
 interface SelectionRectangle {
@@ -231,6 +234,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
               ctrlKey: false,
             },
             pickable: false,
+            planCache: createDmolPlanCache(),
           };
           let previousAspect = host.clientWidth / Math.max(1, host.clientHeight);
           observer = new ResizeObserver(() => {
@@ -294,7 +298,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       }
 
       const planStarted = performance.now();
-      const plan = buildDmolScenePlan(manifest, scene, presentation);
+      const plan = buildDmolScenePlan(manifest, scene, presentation, runtime.planCache);
       const planMs = performance.now() - planStarted;
       const canUpdateCoordinates = runtime.model !== null
         && runtime.layoutKey === plan.layoutKey

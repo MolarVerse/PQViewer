@@ -4,6 +4,7 @@ import { ELEMENT_SYMBOLS } from "../scientificSelection";
 import {
   cellImageCorners,
   covalentRadius,
+  directBondTest,
   displayedBondPairs,
   imageTranslation,
   minimumImageBondShift,
@@ -113,34 +114,103 @@ export function dmolElementColor(atomicNumber: number): string | undefined {
   return ELEMENT_COLORS[atomicNumber];
 }
 
+/** Reused between frames: atom records depend on topology and style, not on positions. */
+export interface DmolPlanCache {
+  staticKey: string;
+  shapeKey: string;
+  plan: DmolScenePlan | null;
+}
+
+export function createDmolPlanCache(): DmolPlanCache {
+  return { staticKey: "", shapeKey: "", plan: null };
+}
+
 export function buildDmolScenePlan(
   manifest: Manifest,
   model: PreparedScene,
   presentation: ScenePresentation,
+  cache: DmolPlanCache = createDmolPlanCache(),
 ): DmolScenePlan {
+  const staticKey = [
+    manifest.dataset_generation ?? manifest.name,
+    model.count,
+    model.instanceToAtom.length,
+    integerArrayHash(model.atomicNumbers),
+    integerArrayHash(model.visibleAtoms),
+    model.images.map((image) => image.join(",")).join(";"),
+    presentation.water,
+    presentation.hydrogens ? 1 : 0,
+    presentation.bonds ? 1 : 0,
+    presentation.metalLinkerBonds ? 1 : 0,
+    presentation.color,
+    manifest.topology.residues?.length ?? 0,
+  ].join("|");
+
+  const visibleBonds = displayedBondPairs(model, presentation);
+  const periodicCoordinates = presentation.wrap === "atom" || presentation.wrap === "unwrapped";
+  const isDirect = directBondTest(model, presentation.wrap);
+  const shapeIndices: number[] = [];
+  if (periodicCoordinates) {
+    for (let index = 0; index < visibleBonds.length; index += 1) {
+      const [left, right] = visibleBonds[index];
+      if (isDirect(left, right)) continue;
+      const shift = minimumImageBondShift(model.positions, left, right, model.basis, model.pbc);
+      if (shift[0] !== 0 || shift[1] !== 0 || shift[2] !== 0) shapeIndices.push(index);
+    }
+  }
+  const shapeKey = `${visibleBonds.length}:${shapeIndices.length}:${integerArrayHash(shapeIndices)}`;
+  const shapeSet = new Set(shapeIndices);
+  const shapeBonds = shapeIndices.map((index) => visibleBonds[index]);
+  const internalBonds = shapeIndices.length === 0
+    ? visibleBonds
+    : visibleBonds.filter((_, index) => !shapeSet.has(index));
+
+  const reuse = cache.plan !== null && cache.staticKey === staticKey;
+  const records = reuse ? cache.plan! : buildDmolRecords(manifest, model, presentation);
+  writeDmolPositions(records, model);
+  if (!reuse || cache.shapeKey !== shapeKey) {
+    assignDmolBonds(records.atoms, model, presentation, internalBonds);
+  }
+
+  const showsBonds = presentation.bonds
+    && presentation.mode !== "spacefill"
+    && presentation.mode !== "ribbon"
+    && presentation.mode !== "polyhedra";
+  const shapeBondSegments = shapeBonds.length === 0 || !showsBonds
+    ? []
+    : sceneBondSegments({ ...model, bonds: shapeBonds }, presentation);
+  const bondCount = showsBonds
+    ? shapeBondSegments.length + countInternalBondSegments(model, internalBonds, presentation)
+    : 0;
+  const plan: DmolScenePlan = {
+    atoms: records.atoms,
+    selections: records.selections,
+    bondCount,
+    shapeBondSegments,
+    boundaryBondCount: shapeBonds.length,
+    cellSegments: presentation.cell ? buildCellSegments(model) : [],
+    collisionSegments: buildCollisionSegments(model),
+    layoutKey: `${staticKey}|${shapeKey}`,
+  };
+  cache.staticKey = staticKey;
+  cache.shapeKey = shapeKey;
+  cache.plan = plan;
+  return plan;
+}
+
+function buildDmolRecords(
+  manifest: Manifest,
+  model: PreparedScene,
+  presentation: ScenePresentation,
+): Pick<DmolScenePlan, "atoms" | "selections"> {
   const residueByIndex = new Map(
     (manifest.topology.residues ?? []).map((residue) => [residue.index, residue]),
   );
   const secondary = proteinSecondaryStructure(model, manifest);
-  const instanceByAtomImage = new Map<string, number>();
   const atoms: DmolAtomRecord[] = [];
   const selections: AtomSelection[] = [];
-
   for (let instance = 0; instance < model.instanceToAtom.length; instance += 1) {
     const atomIndex = model.instanceToAtom[instance];
-    const instanceOffset = instance * 3;
-    const atomOffset = atomIndex * 3;
-    const relativeImage: CellOffset = [
-      model.instanceImages[instanceOffset],
-      model.instanceImages[instanceOffset + 1],
-      model.instanceImages[instanceOffset + 2],
-    ];
-    const image: CellOffset = [
-      (model.baseImages[atomOffset] ?? 0) + relativeImage[0],
-      (model.baseImages[atomOffset + 1] ?? 0) + relativeImage[1],
-      (model.baseImages[atomOffset + 2] ?? 0) + relativeImage[2],
-    ];
-    const translation = imageTranslation(relativeImage, model.basis);
     const residueIndex = manifest.topology.atom_residue_index?.[atomIndex];
     const residue = residueIndex === undefined
       ? undefined
@@ -149,10 +219,10 @@ export function buildDmolScenePlan(
       ? undefined
       : secondary.get(residueIndex);
     const atomicNumber = model.atomicNumbers[atomIndex] ?? 0;
-    const atom: DmolAtomRecord = {
-      x: model.positions[atomOffset] + translation.x,
-      y: model.positions[atomOffset + 1] + translation.y,
-      z: model.positions[atomOffset + 2] + translation.z,
+    atoms.push({
+      x: 0,
+      y: 0,
+      z: 0,
       elem: manifest.topology.symbols?.[atomIndex]
         ?? ELEMENT_SYMBOLS[atomicNumber]
         ?? "X",
@@ -180,88 +250,79 @@ export function buildDmolScenePlan(
             ssend: annotation.end,
           }
         : {}),
-      properties: {
-        pqAtom: atomIndex,
-        pqImageA: image[0],
-        pqImageB: image[1],
-        pqImageC: image[2],
-      },
-    };
-    atoms.push(atom);
-    selections.push({ atom: atomIndex, image });
-    instanceByAtomImage.set(
-      atomImageKey(atomIndex, relativeImage),
-      instance,
-    );
+      properties: { pqAtom: atomIndex, pqImageA: 0, pqImageB: 0, pqImageC: 0 },
+    });
+    selections.push({ atom: atomIndex, image: [0, 0, 0] });
   }
+  return { atoms, selections };
+}
 
-  const visibleBonds = displayedBondPairs(model, presentation);
-  const periodicCoordinates = presentation.wrap === "atom" || presentation.wrap === "unwrapped";
-  const shapeBonds: Array<[number, number]> = [];
-  const internalBonds: Array<[number, number]> = [];
-  for (const bond of visibleBonds) {
-    if (
-      periodicCoordinates
-      && minimumImageBondShift(
-        model.positions,
-        bond[0],
-        bond[1],
-        model.basis,
-        model.pbc,
-      ).some((value) => value !== 0)
-    ) {
-      shapeBonds.push(bond);
-    } else {
-      internalBonds.push(bond);
+/** Per frame: positions with their periodic image, and the absolute image of each instance. */
+function writeDmolPositions(
+  records: Pick<DmolScenePlan, "atoms" | "selections">,
+  model: PreparedScene,
+): void {
+  const [a, b, c] = model.basis?.vectors ?? [null, null, null];
+  for (let instance = 0; instance < records.atoms.length; instance += 1) {
+    const atomIndex = model.instanceToAtom[instance];
+    const atomOffset = atomIndex * 3;
+    const instanceOffset = instance * 3;
+    const i = model.instanceImages[instanceOffset];
+    const j = model.instanceImages[instanceOffset + 1];
+    const k = model.instanceImages[instanceOffset + 2];
+    const atom = records.atoms[instance];
+    atom.x = model.positions[atomOffset];
+    atom.y = model.positions[atomOffset + 1];
+    atom.z = model.positions[atomOffset + 2];
+    if (a && b && c) {
+      atom.x += a.x * i + b.x * j + c.x * k;
+      atom.y += a.y * i + b.y * j + c.y * k;
+      atom.z += a.z * i + b.z * j + c.z * k;
+    }
+    const imageA = (model.baseImages[atomOffset] ?? 0) + i;
+    const imageB = (model.baseImages[atomOffset + 1] ?? 0) + j;
+    const imageC = (model.baseImages[atomOffset + 2] ?? 0) + k;
+    const properties = atom.properties;
+    properties.pqImageA = imageA;
+    properties.pqImageB = imageB;
+    properties.pqImageC = imageC;
+    const image = records.selections[instance].image;
+    image[0] = imageA;
+    image[1] = imageB;
+    image[2] = imageC;
+  }
+}
+
+function assignDmolBonds(
+  atoms: DmolAtomRecord[],
+  model: PreparedScene,
+  presentation: ScenePresentation,
+  internalBonds: ReadonlyArray<readonly [number, number]>,
+): void {
+  for (const atom of atoms) {
+    atom.bonds.length = 0;
+    atom.bondOrder.length = 0;
+  }
+  if (!presentation.bonds) return;
+  const imageCount = model.images.length;
+  const imageIndex = new Map(model.images.map((image, index) => [image.join(","), index]));
+  const instanceOf = new Int32Array(model.count * imageCount).fill(-1);
+  for (let instance = 0; instance < atoms.length; instance += 1) {
+    const offset = instance * 3;
+    const image = imageIndex.get(`${model.instanceImages[offset]},${model.instanceImages[offset + 1]},${model.instanceImages[offset + 2]}`);
+    if (image !== undefined) instanceOf[model.instanceToAtom[instance] * imageCount + image] = instance;
+  }
+  for (let image = 0; image < imageCount; image += 1) {
+    for (const [left, right] of internalBonds) {
+      const leftInstance = instanceOf[left * imageCount + image];
+      const rightInstance = instanceOf[right * imageCount + image];
+      if (leftInstance < 0 || rightInstance < 0) continue;
+      atoms[leftInstance].bonds.push(rightInstance);
+      atoms[leftInstance].bondOrder.push(1);
+      atoms[rightInstance].bonds.push(leftInstance);
+      atoms[rightInstance].bondOrder.push(1);
     }
   }
-  if (presentation.bonds) {
-    for (const image of model.images) {
-      for (const [left, right] of internalBonds) {
-        const leftInstance = instanceByAtomImage.get(atomImageKey(left, image));
-        const rightInstance = instanceByAtomImage.get(atomImageKey(right, image));
-        if (leftInstance === undefined || rightInstance === undefined) continue;
-        atoms[leftInstance].bonds.push(rightInstance);
-        atoms[leftInstance].bondOrder.push(1);
-        atoms[rightInstance].bonds.push(leftInstance);
-        atoms[rightInstance].bondOrder.push(1);
-      }
-    }
-  }
-
-  const showsBonds = presentation.bonds
-    && presentation.mode !== "spacefill"
-    && presentation.mode !== "ribbon"
-    && presentation.mode !== "polyhedra";
-  const shapeBondSegments = shapeBonds.length === 0 || !showsBonds
-    ? []
-    : sceneBondSegments({ ...model, bonds: shapeBonds }, presentation);
-  const bondCount = showsBonds
-    ? shapeBondSegments.length + countInternalBondSegments(model, internalBonds, presentation)
-    : 0;
-  return {
-    atoms,
-    selections,
-    bondCount,
-    shapeBondSegments,
-    boundaryBondCount: shapeBonds.length,
-    cellSegments: presentation.cell ? buildCellSegments(model) : [],
-    collisionSegments: buildCollisionSegments(model),
-    layoutKey: [
-      manifest.dataset_generation ?? manifest.name,
-      model.count,
-      integerArrayHash(model.atomicNumbers),
-      model.visibleAtoms.join(","),
-      model.images.map((image) => image.join(",")).join(";"),
-      atoms.map((atom) => atom.bonds.join(",")).join(";"),
-      presentation.water,
-      presentation.hydrogens ? 1 : 0,
-      presentation.bonds ? 1 : 0,
-      presentation.metalLinkerBonds ? 1 : 0,
-      presentation.color,
-      manifest.topology.residues?.length ?? 0,
-    ].join("|"),
-  };
 }
 
 export function syncDmolAtomProperties(
@@ -746,14 +807,12 @@ function hashString(value: string): number {
 function integerArrayHash(values: ArrayLike<number>): string {
   let hash = 2166136261;
   for (let index = 0; index < values.length; index += 1) {
-    hash ^= values[index] & 0xff;
-    hash = Math.imul(hash, 16777619);
-    hash ^= (values[index] >> 8) & 0xff;
-    hash = Math.imul(hash, 16777619);
+    const value = values[index];
+    for (let shift = 0; shift < 32; shift += 8) {
+      hash ^= (value >>> shift) & 0xff;
+      hash = Math.imul(hash, 16777619);
+    }
   }
   return (hash >>> 0).toString(36);
 }
 
-function atomImageKey(atom: number, image: CellOffset): string {
-  return `${atom}:${image[0]}:${image[1]}:${image[2]}`;
-}
