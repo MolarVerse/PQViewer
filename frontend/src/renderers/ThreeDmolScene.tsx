@@ -45,6 +45,7 @@ import {
   dmolElementColor,
   selectionContextFromDmolModel,
   selectionFromDmolAtom,
+  syncDmolAtomProperties,
   type DmolAtomRecord,
   type DmolScenePlan,
 } from "./threeDmolModel";
@@ -301,9 +302,15 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         presentation.quality,
       ].join("|");
       if (canUpdateCoordinates) {
-        const coordinates = plan.atoms.map(({ x, y, z }) => [x, y, z]);
-        runtime.model!.setCoordinates([coordinates] as unknown as string, "array");
-        void runtime.model!.setFrame(0);
+        if (plan.atoms.length > 0) {
+          const coordinates = plan.atoms.map(({ x, y, z }) => [x, y, z]);
+          runtime.model!.setCoordinates([coordinates] as unknown as string, "array");
+          void runtime.model!.setFrame(0);
+          syncDmolAtomProperties(
+            runtime.model!.selectedAtoms({}) as DmolAtomRecord[],
+            plan.atoms,
+          );
+        }
       } else {
         runtime.viewer.removeAllModels();
         runtime.model = runtime.viewer.addModel();
@@ -460,7 +467,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         frame?.header.frame_key?.source_index ?? "",
       );
       host.dataset.atomCount = String(plan.atoms.length);
-      host.dataset.bondCount = String(plan.bondSegments.length);
+      host.dataset.bondCount = String(plan.bondCount);
       host.dataset.boundaryBondCount = String(plan.boundaryBondCount);
       host.dataset.renderedBoundaryBondCount = String(plan.shapeBondSegments.length);
       host.dataset.polyhedronCount = String(polyhedronCount);

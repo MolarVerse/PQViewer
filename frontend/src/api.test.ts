@@ -286,6 +286,23 @@ describe("FrameCache", () => {
     ]);
   });
 
+  it("returns resolved frames synchronously and nothing while pending", async () => {
+    let release!: () => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => {
+      release = () => resolve(new Response(emptyFramePacket(), { status: 200 }));
+    })));
+    const cache = new FrameCache();
+
+    expect(cache.peek(0)).toBeUndefined();
+    const pending = cache.get(0);
+    expect(cache.peek(0)).toBeUndefined();
+    release();
+    const frame = await pending;
+
+    expect(cache.peek(0)).toBe(frame);
+    expect(cache.peek(1)).toBeUndefined();
+  });
+
   it("binds all cache requests to one coordinate mode", async () => {
     const fetch = vi.fn((_input: string | URL | Request) => Promise.resolve(
       new Response(emptyFramePacket(), { status: 200 }),

@@ -350,6 +350,7 @@ interface FrameCacheEntry {
   controller: AbortController | null;
   byteLength: number;
   prefetch: boolean;
+  frame?: FrameData;
 }
 
 export interface FrameCacheOptions {
@@ -386,6 +387,15 @@ export class FrameCache {
     return this.load(index, false);
   }
 
+  peek(index: number): FrameData | undefined {
+    const cached = this.values.get(index);
+    if (!cached?.frame) return undefined;
+    cached.prefetch = false;
+    this.values.delete(index);
+    this.values.set(index, cached);
+    return cached.frame;
+  }
+
   prefetch(index: number, frameCount: number): void {
     if (
       index < 0
@@ -419,6 +429,7 @@ export class FrameCache {
     const promise = getFrame(index, controller.signal, this.datasetGeneration, this.coordinates)
       .then((frame) => {
         entry.controller = null;
+        entry.frame = frame;
         entry.byteLength = decodedFrameByteLength(frame);
         this.frameByteEstimate = Math.max(this.frameByteEstimate, entry.byteLength);
         if (this.values.get(index) === entry) {

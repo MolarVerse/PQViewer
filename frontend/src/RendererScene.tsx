@@ -56,10 +56,10 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
     const {manifest, frame, presentation} = request;
     const auto = useMemo(() => {
       if (presentation.mode !== "auto-motifs") return null;
-      const scene = prepareScene(manifest,frame,presentation);
+      const scene = prepareScene(manifest,frame,presentation,request.preparedTopology);
       if (!scene) return null;
       return autoMotifs(scene,new Set(scene.visibleAtoms));
-    }, [manifest,frame,presentation]);
+    }, [manifest,frame,presentation,request.preparedTopology]);
     const resolved = useMemo(() => presentation.mode === "auto-motifs"
       ? { ...presentation, mode: auto?.motifs.length ? "polyhedra" as const : "ball-stick" as const, motifs: auto?.motifs }
       : presentation, [presentation,auto]);

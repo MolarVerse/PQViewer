@@ -245,6 +245,9 @@ const defaultPresentation: ScenePresentation = {
   quality: "auto",
 };
 
+// Shared so clearing overlays on every frame is a no-op for React.
+const EMPTY_OVERLAYS: TrajectoryOverlays = { trails: [], displacements: [] };
+
 function isViewerHealth(value: unknown): value is { status: "ok" } {
   return Boolean(value && typeof value === "object" && "status" in value && value.status === "ok");
 }
@@ -286,10 +289,7 @@ export default function App() {
     trajectoryStudyReducer,
     initialTrajectoryStudyState,
   );
-  const [trajectoryOverlays, setTrajectoryOverlays] = useState<TrajectoryOverlays>({
-    trails: [],
-    displacements: [],
-  });
+  const [trajectoryOverlays, setTrajectoryOverlays] = useState<TrajectoryOverlays>(EMPTY_OVERLAYS);
   const [rdfSetupOpen, setRdfSetupOpen] = useState(false);
   const [rdfInitialView, setRdfInitialView] = useState<"rdf" | "coordination">("rdf");
   const [rdfResult, setRdfResult] = useState<RdfAnalysisResult | null>(null);
@@ -425,7 +425,7 @@ export default function App() {
     setMeasurementPlotOpen(false);
     setMeasurementSeries(null);
     dispatchStudy({ type: "reset", preserveMarks: preserveStudyMarks });
-    setTrajectoryOverlays({ trails: [], displacements: [] });
+    setTrajectoryOverlays(EMPTY_OVERLAYS);
     setRdfSetupOpen(false);
     setRdfResult(null);
     setRdfRunning(false);
@@ -538,7 +538,7 @@ export default function App() {
         rdfController.current?.abort();
         rdfController.current = null;
         dispatchStudy({ type: "reset" });
-        setTrajectoryOverlays({ trails: [], displacements: [] });
+        setTrajectoryOverlays(EMPTY_OVERLAYS);
         setRdfSetupOpen(false);
         setRdfResult(null);
         setRdfRunning(false);
@@ -604,7 +604,7 @@ export default function App() {
     setMeasurementPlotOpen(false);
     setMeasurementSeries(null);
     dispatchStudy({ type: "reset" });
-    setTrajectoryOverlays({ trails: [], displacements: [] });
+    setTrajectoryOverlays(EMPTY_OVERLAYS);
     setRdfSetupOpen(false);
     setRdfResult(null);
     setRdfRunning(false);
@@ -776,6 +776,15 @@ export default function App() {
           (_, ahead) => (frameIndex + ahead + 1) % manifest.frame_count,
         );
     cache.current.cancelPendingExcept(playback.playing ? [frameIndex, ...prefetch] : frameIndex);
+    const cached = cache.current.peek(frameIndex);
+    if (cached) {
+      const draft = frameDrafts.current.get(frameDraftKey(frameCoordinateMode, frameIndex));
+      setLoadedFrame({ index: frameIndex, data: draft ?? cached });
+      setFrameLoading(false);
+      setFrameError("");
+      prefetch.forEach((index) => cache.current.prefetch(index, manifest.frame_count));
+      return;
+    }
     setFrameLoading(true);
     setFrameError("");
     cache.current
@@ -1108,7 +1117,8 @@ export default function App() {
   const forceAvailable = Boolean(forces && forces.length >= (manifest?.topology.atom_count ?? 0) * 3);
   const velocities = frameArray(frame, ["velocities", "velocity", "vel"]);
   const velocityAvailable = Boolean(velocities && velocities.length >= (manifest?.topology.atom_count ?? 0) * 3);
-  const pbc = measurementPbc(frame);
+  const [pbcX, pbcY, pbcZ] = measurementPbc(frame);
+  const pbc = useMemo<[boolean, boolean, boolean]>(() => [pbcX, pbcY, pbcZ], [pbcX, pbcY, pbcZ]);
   const periodicCentersNeeded = cellAvailable && (
     workbenchTab === "view"
     || commandOpen
@@ -1685,7 +1695,7 @@ export default function App() {
       || !trackingAvailable
       || selectedAtoms.length === 0
     ) {
-      setTrajectoryOverlays({ trails: [], displacements: [] });
+      setTrajectoryOverlays(EMPTY_OVERLAYS);
       if (study.tracking !== "off" && !trackingAvailable) {
         dispatchStudy({ type: "set-tracking", mode: "off" });
       }
@@ -1698,7 +1708,7 @@ export default function App() {
       manifest.frame_count,
     );
     if (frameIndices.length === 0) {
-      setTrajectoryOverlays({ trails: [], displacements: [] });
+      setTrajectoryOverlays(EMPTY_OVERLAYS);
       return;
     }
     const controller = new AbortController();
@@ -1724,7 +1734,7 @@ export default function App() {
         );
         if (mismatch === "reference") {
           dispatchStudy({ type: "clear-reference" });
-          setTrajectoryOverlays({ trails: [], displacements: [] });
+          setTrajectoryOverlays(EMPTY_OVERLAYS);
           setNotice({ message: "Reference frame changed · cleared", tone: "status" });
           return;
         }
@@ -1747,7 +1757,7 @@ export default function App() {
           return;
         }
         dispatchStudy({ type: "set-tracking", mode: "off" });
-        setTrajectoryOverlays({ trails: [], displacements: [] });
+        setTrajectoryOverlays(EMPTY_OVERLAYS);
         setNotice({ message: `Tracking unavailable · ${message(error)}`, tone: "error" });
       });
     return () => controller.abort();
