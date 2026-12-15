@@ -7,6 +7,7 @@
   --surface-soft: var(--surface-subtle);
   --line: var(--border);
   --line-strong: var(--border-strong);
+  --line-soft: color-mix(in srgb, var(--border) 60%, transparent);
   --text: var(--ink);
   --quiet: var(--muted);
   --disabled: var(--border-strong);
