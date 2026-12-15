@@ -387,7 +387,7 @@ const scenePalettes: Record<Appearance, ScenePalette> = {
     exposure: 0.95,
   },
   dark: {
-    background: "#1e2e33",
+    background: "#1c1c1c",
     bond: "#c0c9cb",
     bondOpacity: 0.9,
     cell: "#5db8d2",

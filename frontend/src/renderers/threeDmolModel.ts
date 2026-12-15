@@ -110,8 +110,17 @@ const ELEMENT_COLORS: Record<number, string> = {
   53: "#8D61B5",
 };
 
-export function dmolElementColor(atomicNumber: number): string | undefined {
-  return ELEMENT_COLORS[atomicNumber];
+// Elements whose light-theme color disappears on a dark background.
+const DARK_ELEMENT_COLORS: Record<number, string> = {
+  6: "#94A3A7",
+};
+
+export function dmolElementColor(
+  atomicNumber: number,
+  appearance: "light" | "dark" = "light",
+): string | undefined {
+  return (appearance === "dark" ? DARK_ELEMENT_COLORS[atomicNumber] : undefined)
+    ?? ELEMENT_COLORS[atomicNumber];
 }
 
 /** Reused between frames: atom records depend on topology and style, not on positions. */
@@ -130,8 +139,10 @@ export function buildDmolScenePlan(
   model: PreparedScene,
   presentation: ScenePresentation,
   cache: DmolPlanCache = createDmolPlanCache(),
+  appearance: "light" | "dark" = "light",
 ): DmolScenePlan {
   const staticKey = [
+    appearance,
     manifest.dataset_generation ?? manifest.name,
     model.count,
     model.instanceToAtom.length,
@@ -166,7 +177,7 @@ export function buildDmolScenePlan(
     : visibleBonds.filter((_, index) => !shapeSet.has(index));
 
   const reuse = cache.plan !== null && cache.staticKey === staticKey;
-  const records = reuse ? cache.plan! : buildDmolRecords(manifest, model, presentation);
+  const records = reuse ? cache.plan! : buildDmolRecords(manifest, model, presentation, appearance);
   writeDmolPositions(records, model);
   if (!reuse || cache.shapeKey !== shapeKey) {
     assignDmolBonds(records.atoms, model, presentation, internalBonds);
@@ -202,6 +213,7 @@ function buildDmolRecords(
   manifest: Manifest,
   model: PreparedScene,
   presentation: ScenePresentation,
+  appearance: "light" | "dark",
 ): Pick<DmolScenePlan, "atoms" | "selections"> {
   const residueByIndex = new Map(
     (manifest.topology.residues ?? []).map((residue) => [residue.index, residue]),
@@ -233,7 +245,7 @@ function buildDmolRecords(
       serial: instance + 1,
       bonds: [],
       bondOrder: [],
-      color: atomColor(manifest, atomIndex, atomicNumber, presentation.color),
+      color: atomColor(manifest, atomIndex, atomicNumber, presentation.color, appearance),
       ...(residue
         ? {
             chain: residue.chain_id ?? "A",
@@ -777,8 +789,9 @@ function atomColor(
   atom: number,
   atomicNumber: number,
   mode: ScenePresentation["color"],
+  appearance: "light" | "dark",
 ): string {
-  if (mode === "element") return dmolElementColor(atomicNumber) ?? "#65757A";
+  if (mode === "element") return dmolElementColor(atomicNumber, appearance) ?? "#65757A";
   if (mode === "chain") {
     const residueIndex = manifest.topology.atom_residue_index?.[atom];
     const residue = manifest.topology.residues?.find(

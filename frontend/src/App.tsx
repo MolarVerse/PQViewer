@@ -1,6 +1,15 @@
 import { appApi, runEmbedded } from "./runEmbed";
 import { FolderOpen, Image, Toolbox, Trash2 } from "lucide-react";
-import { AppHeader, AutoRefreshButton, HeaderStatus, HelpButton, SearchTrigger, useHealthProbe } from "@molarverse/pq-design";
+import {
+  AppHeader,
+  AutoRefreshButton,
+  HeaderStatus,
+  HelpButton,
+  SearchTrigger,
+  ThemeToggle,
+  useHealthProbe,
+  useResolvedScheme,
+} from "@molarverse/pq-design";
 import {
   useCallback,
   useEffect,
@@ -283,7 +292,7 @@ export default function App() {
   const [playbackPulse, setPlaybackPulse] = useState(0);
   const [playbackOptionsOpen, setPlaybackOptionsOpen] = useState(false);
   const [presentation, setPresentation] = useState<ScenePresentation>(initialPresentation);
-  const appearance = "light" as const;
+  const appearance = useResolvedScheme();
   const [profile, setProfile] = useState<SceneProfile>("auto");
   const [selectedAtoms, setSelectedAtoms] = useState<AtomSelection[]>([]);
   const [selectionIntent, setSelectionIntent] = useState<SelectionIntent>("measurement");
@@ -3478,6 +3487,7 @@ export default function App() {
               onClick={() => figureSheetOpen ? setFigureSheetOpen(false) : showFigureSheet()}
             ><Image aria-hidden="true" /><span className="pq-header-action-label">{rendering ? "Exporting…" : "Export"}</span></button>
             <HelpButton open={helpPopup !== null} disabled={rendering} onClick={() => showHelpPopup("help")} />
+            <ThemeToggle disabled={rendering} />
           </>}
         />
 

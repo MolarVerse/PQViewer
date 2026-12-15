@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { applyStoredTheme } from "@molarverse/pq-design";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
@@ -18,6 +19,8 @@ import "@molarverse/pq-design/tokens.css";
 import "./styles.css";
 import "./flat-mono.css";
 import "@molarverse/pq-design/search-trigger.css";
+
+applyStoredTheme();
 
 // Fetch the 3D engine in parallel with the first data requests.
 void loadDmol().catch(() => undefined);
