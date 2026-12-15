@@ -5,19 +5,26 @@ user-visible changes.
 
 ## [Unreleased]
 
-- Screen readers name the periodic image while you browse atoms with the arrow keys, for example "Zn2 (−c)", matching the selection label.
-- Minimum-image distances, angles and dihedrals show values again when atoms are close to half a cell apart, for example Zn1 to Zn2 (−c) in the ZIF-8 example; the plot showed "No valid data" before (#151).
-- The 3D view no longer skips a redraw after the scene changes (the browser console showed "no buffer is bound to enabled attribute").
+## [0.7.0] - 2026-12-15
 
-- New blue-gray dark theme, shared by all PQ apps. Selected buttons are soft gray in light mode.
+### Dark mode
 
-- Polyhedra have evenly lit faces and sharp edges in both themes; back edges show faintly through the glass.
+- New blue-gray dark theme, shared by all PQ apps. Selected buttons use a calmer color with near-white text; in light mode they are soft gray.
+- Measurement plots use brighter lines and show their grid again (it was missing in light mode too), and the cell box is clearer.
 
-- Phones: the header shows only the logo (it still opens the file list), and the canvas hint names touch gestures.
+### Polyhedra
 
-- Dark mode: selected buttons use near-white text on the highlight, and polyhedra faces no longer turn nearly black.
+- Polyhedra have evenly lit faces and sharp edges in both themes. Faces no longer turn black, and back edges show faintly through the glass.
 
-- Dark mode is easier to read: measurement plots use brighter lines and show their grid again (it was missing in light mode too), the cell box and polyhedra are clearer, and selected buttons use a calmer color.
+### Phones
+
+- The header shows only the logo (it still opens the file list), and the canvas hint names touch gestures.
+
+### Fixes
+
+- Distances, angles and dihedrals to a periodic image near half a cell away show values again, for example Zn1 to Zn2 (−c) in ZIF-8; the plot showed "No valid data" before (#151).
+- The 3D view no longer skips a redraw after the scene changes.
+- Screen readers name the periodic image while you browse atoms with the arrow keys, for example "Zn2 (−c)".
 
 ## [0.6.0] - 2026-12-15
 
