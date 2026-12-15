@@ -124,7 +124,7 @@ const LIGHT_PALETTE = {
 };
 
 const DARK_PALETTE = {
-  background: "#1E2E33",
+  background: "#1C1C1C",
   bond: "#B8C4C5",
   cell: "#6BAAB7",
   selection: "#72D4DF",
@@ -302,7 +302,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       }
 
       const planStarted = performance.now();
-      const plan = buildDmolScenePlan(manifest, scene, presentation, runtime.planCache);
+      const plan = buildDmolScenePlan(manifest, scene, presentation, runtime.planCache, appearance);
       const planMs = performance.now() - planStarted;
       const canUpdateCoordinates = runtime.model !== null
         && runtime.layoutKey === plan.layoutKey
@@ -408,7 +408,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
       selectionContextRef.current?.(selectionContextFromDmolModel(manifest, scene));
       const info: RenderedSceneInfo = {
         elementColors: [...elements].sort((a, b) => a - b).map((number) => ({
-          number, color: dmolElementColor(number) ?? "#65757A",
+          number, color: dmolElementColor(number, appearance) ?? "#65757A",
         })),
         imageCount: scene.images.length,
         forceCount: geometry.forceInstances.length,

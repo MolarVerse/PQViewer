@@ -1,23 +1,9 @@
 :root {
-  color-scheme: light;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --header-height: 44px;
-  --canvas: #f6f8f8;
-  --surface: #ffffff;
-  --material: rgba(255, 255, 255, 0.88);
-  --surface-soft: #edf2f3;
-  --line: #d7e0e2;
-  --line-strong: #c2cfd2;
-  --text: #21363c;
-  --muted: #5c7076;
-  --quiet: #62757a;
-  --disabled: #aab7ba;
-  --accent: #257198;
-  --accent-soft: #e3f0f5;
-  --error: #a23d31;
-  --shadow: 0 10px 32px rgba(30, 51, 57, 0.11), 0 2px 7px rgba(30, 51, 57, 0.06);
+  --shadow: 0 10px 32px rgba(0, 0, 0, 0.11), 0 2px 7px rgba(0, 0, 0, 0.06);
   --numeric: "SFMono-Regular", "Roboto Mono", Consolas, monospace;
 }
 
@@ -274,8 +260,8 @@ output {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(20, 35, 40, 0.2);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   transition: transform 190ms ease;
 }
 
@@ -535,7 +521,7 @@ input[type="range"]::-moz-range-thumb {
   position: absolute;
   z-index: 50;
   inset: var(--header-height) 0 0;
-  background: rgba(20, 31, 35, 0.18);
+  background: var(--scrim);
   animation: fade-in 190ms ease both;
 }
 
@@ -2001,7 +1987,7 @@ button.measurement-plot__legend-item:hover {
 .render-button {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-selected);
   font-weight: 600;
 }
 
@@ -2053,6 +2039,16 @@ button.measurement-plot__legend-item:hover {
 .molecule-stage-3dmol {
   overflow: hidden;
   background: #f3f5f2;
+}
+
+:root[data-theme="dark"] .molecule-stage-3dmol {
+  background: #1c1c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .molecule-stage-3dmol {
+    background: #1c1c1c;
+  }
 }
 
 .molecule-stage-3dmol > canvas {
@@ -2641,7 +2637,7 @@ button.measurement-plot__legend-item:hover {
 .export-footer .primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-selected);
 }
 
 .export-footer button:disabled {
@@ -4406,7 +4402,7 @@ button.measurement-plot__legend-item:hover {
 .primary-panel-action {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-selected);
 }
 
 .primary-panel-action:hover {
@@ -4682,7 +4678,7 @@ button.measurement-plot__legend-item:hover {
 .export-button.render-button[aria-expanded="true"] {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-selected);
 }
 
 .workbench-heading-actions {
@@ -5292,9 +5288,9 @@ button.measurement-plot__legend-item:hover {
   left: 1rem;
   z-index: 2;
   padding: .3rem .55rem;
-  background: var(--pq-surface, white);
-  color: var(--pq-text, #273037);
-  border: 1px solid var(--pq-border, #ccd2d4);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
   pointer-events: none;
   font-size: .75rem;
 }

@@ -1,7 +1,6 @@
 /* PQViewer controls use the shared flat-mono tokens with viewer-specific layout. */
 
 :root {
-  color-scheme: light;
   font-family: var(--mono);
   --canvas: var(--background);
   --material: var(--surface);
@@ -99,7 +98,7 @@
 .tools-button[aria-expanded="true"] {
   border-color: var(--selected, #393939);
   background: var(--selected, #393939);
-  color: #fff;
+  color: var(--on-selected);
 }
 
 /* Open: secondary outline. Export: Carbon primary. */
@@ -121,7 +120,7 @@
   height: 32px;
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-selected);
   font-size: 12px;
   font-weight: 500;
 }
@@ -129,13 +128,13 @@
 .export-button.render-button:hover:not(:disabled) {
   border-color: var(--accent-dark, #0043ce);
   background: var(--accent-dark, #0043ce);
-  color: #fff;
+  color: var(--on-selected);
 }
 
 .export-button.render-button[aria-expanded="true"] {
   border-color: var(--selected, #393939);
   background: var(--selected, #393939);
-  color: #fff;
+  color: var(--on-selected);
 }
 
 /* Disabled primary reads as muted outline, never washed-out fill. */
@@ -334,7 +333,7 @@
 }
 
 .drop-overlay {
-  background: rgb(22 22 22 / 30%);
+  background: var(--scrim);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

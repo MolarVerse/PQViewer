@@ -123,6 +123,15 @@ can be tracked at once.
 Measurement and scalar plots follow the current frame. Pair-distribution and
 coordination plots aggregate frames; see [trajectory analysis](trajectory-analysis.md).
 
+## Switch between light and dark
+
+PQViewer follows your system setting. To choose a theme yourself, press the
+theme button in the header (monitor, sun or moon icon). Each press moves to the
+next choice: **System**, **Light**, **Dark**.
+
+The choice is saved in this browser. Exported figures (PNG, TIFF, recipes and
+`pqviewer render`) always use the light publication colors, whatever the theme.
+
 ## Search and shortcuts
 
 Press `Cmd/Ctrl+K` or `/` to search. Type, use `↑` / `↓`, then `Enter`.

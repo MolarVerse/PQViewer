@@ -81,12 +81,13 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
     const exportWithPublicationRenderer = useCallback((
       options: FigureExportOptions,
     ): Promise<Blob> => {
-      if (engine === "three") {
+      // Figures are always light; a dark three.js view exports through the light publication scene.
+      if (engine === "three" && props.appearance === "light") {
         const scene = interactiveRef.current;
         if (!scene) return Promise.reject(new Error("The molecular scene is not ready"));
         return scene.exportFigure(options);
       }
-      if (props.presentation.mode === "surface") {
+      if (engine === "3dmol" && props.presentation.mode === "surface") {
         return Promise.reject(
           new Error("Surface figures are not available in the publication renderer. Choose another preset."),
         );
@@ -125,7 +126,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
         publicationRequestRef.current = request;
         setPublicationRequest(request);
       });
-    }, [engine, props.presentation.mode]);
+    }, [engine, props.appearance, props.presentation.mode]);
 
     useImperativeHandle(ref, () => ({
       exportFigure: (options) => exportWithPublicationRenderer(options),
@@ -199,7 +200,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
           <ThreeScene {...props} ref={interactiveRef} onEngineError={() => setRendererFailed(true)} />
         </Suspense>
       )}
-      {publicationRequest && engine === "3dmol" && (
+      {publicationRequest && (engine === "3dmol" || props.appearance !== "light") && (
         <div
           className="publication-renderer-source"
           data-testid="publication-renderer-source"
@@ -208,6 +209,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
 <Suspense fallback={null}>
           <ThreeScene
             {...props}
+            appearance="light"
             ref={publicationRef}
             onEngineError={(error) => {
               window.clearTimeout(publicationRequest.timeout);
