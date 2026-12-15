@@ -90,6 +90,24 @@ describe("measurement series", () => {
     expect(result.values[0]).toBeCloseTo(0.4, 5);
   });
 
+  it("plots minimum-image distances to a periodic replica near half a cell away", async () => {
+    const frame = trajectoryFrame([4.978, 0.02, 2.515, -0.014, 5.0, 7.497]);
+    const result = await calculateMeasurementSeries({
+      manifest: trajectoryManifest(1),
+      frameCount: 1,
+      selections: [
+        { atom: 0, image: [0, 0, 0] },
+        { atom: 1, image: [0, 0, -1] },
+      ],
+      wrap: "atom",
+      minimumImage: true,
+      signal: new AbortController().signal,
+      loadFrame: async () => frame,
+    });
+
+    expect(result.values[0]).toBeCloseTo(Math.hypot(4.992, 4.98, 4.982), 5);
+  });
+
   it("wraps selected atoms in a centered triclinic cell without preparing the full scene", async () => {
     const triclinic = new Float32Array([
       4, 0, 0,

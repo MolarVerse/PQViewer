@@ -380,14 +380,10 @@ function minimumImageDisplacement(
     if (!Number.isFinite(center) || !Number.isFinite(radius)) return false;
     const low = Math.ceil(center - radius - 1e-10);
     const high = Math.floor(center + radius + 1e-10);
-    if (
-      !Number.isSafeInteger(low)
-      || !Number.isSafeInteger(high)
-      || high < low
-      || high - low + 1 > MAX_CLOSEST_IMAGE_CANDIDATES - candidates
-    ) {
-      return false;
-    }
+    if (!Number.isSafeInteger(low) || !Number.isSafeInteger(high)) return false;
+    // No image fits within the current best distance on this branch.
+    if (high < low) return true;
+    if (high - low + 1 > MAX_CLOSEST_IMAGE_CANDIDATES - candidates) return false;
     for (const value of nearestIntegers(center, low, high)) {
       candidates += 1;
       if (candidates > MAX_CLOSEST_IMAGE_CANDIDATES) return false;

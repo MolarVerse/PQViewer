@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Minimum-image distances, angles and dihedrals show values again when atoms are close to half a cell apart, for example Zn1 to Zn2 (−c) in the ZIF-8 example; the plot showed "No valid data" before (#151).
+
 - New blue-gray dark theme, shared by all PQ apps. Selected buttons are soft gray in light mode.
 
 - Polyhedra have evenly lit faces and sharp edges in both themes; back edges show faintly through the glass.
