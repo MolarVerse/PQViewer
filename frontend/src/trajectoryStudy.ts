@@ -160,15 +160,6 @@ export function frameMarkLabel(mark: FrameMark): string {
   return [`Frame ${mark.index + 1}`, ...details].join(" · ");
 }
 
-export function compatibleComparisonLines(
-  lines: readonly PlotLine[],
-  yUnit: string | undefined,
-): boolean {
-  return lines.length >= 2
-    && lines.every(({ values }) => values.length === lines[0].values.length)
-    && Boolean(yUnit);
-}
-
 function cloneFrameMark(mark: FrameMark): FrameMark {
   return Object.freeze({
     ...mark,

@@ -225,7 +225,6 @@ export interface MoleculeSceneProps {
   onEngineError?: (error: Error) => void;
   onSceneInfo?: (info: RenderedSceneInfo | null) => void;
   onSelectionContext?: (context: SceneSelectionContext | null) => void;
-  onSelectionPositions?: (positions: Float64Array | null) => void;
 }
 
 export type ViewPreset = "perspective" | "xy" | "xz" | "yz";
@@ -241,7 +240,6 @@ export interface SceneCameraState {
 }
 
 export interface MoleculeSceneHandle {
-  exportPng: (options: PngExportOptions) => Promise<Blob>;
   exportFigure: (options: FigureExportOptions) => Promise<Blob>;
   captureCamera: () => SceneCameraState;
   restoreCamera: (camera: SceneCameraState) => void;
@@ -492,7 +490,6 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
   onEngineError,
   onSceneInfo,
   onSelectionContext,
-  onSelectionPositions,
 }: MoleculeSceneProps, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<SceneState | null>(null);
@@ -503,7 +500,6 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
   engineErrorRef.current = onEngineError;
   const sceneInfoRef = useRef(onSceneInfo);
   const selectionContextRef = useRef(onSelectionContext);
-  const selectionPositionsRef = useRef(onSelectionPositions);
   const reportedInfoRef = useRef<{ manifest: Manifest; info: RenderedSceneInfo } | null>(null);
   const polyhedraCapabilityRef = useRef<PolyhedraCapabilityCache | null>(null);
   const exportActiveRef = useRef(false);
@@ -517,24 +513,8 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
   keyboardSelectionRef.current = keyboardSelection;
   sceneInfoRef.current = onSceneInfo;
   selectionContextRef.current = onSelectionContext;
-  selectionPositionsRef.current = onSelectionPositions;
 
   useImperativeHandle(ref, () => ({
-    exportPng: async (options) => {
-      if (exportActiveRef.current) throw new Error("A figure export is already in progress");
-      const state = stateRef.current;
-      if (!state?.model) throw new Error("The molecular scene is not ready to export");
-      const snapshot = capturePublicationSnapshot(state);
-      exportActiveRef.current = true;
-      try {
-        return await exportSceneFigure(state.renderer, snapshot, {
-          ...options,
-          format: "png",
-        });
-      } finally {
-        exportActiveRef.current = false;
-      }
-    },
     exportFigure: async (options) => {
       if (exportActiveRef.current) throw new Error("A figure export is already in progress");
       const state = stateRef.current;
@@ -929,7 +909,6 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
       renderer.dispose();
       stateRef.current = null;
       selectionContextRef.current?.(null);
-      selectionPositionsRef.current?.(null);
     };
   }, []);
 
@@ -1122,9 +1101,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
 
   useEffect(() => {
     const state = stateRef.current;
-    const positions = state
-      ? updateSelectionMarkers(state, selectedAtoms, Boolean(selectionPositionsRef.current))
-      : null;
+    if (state) updateSelectionMarkers(state, selectedAtoms);
     let resolved = keyboardSelection;
     let resolvedInstance = keyboardInstanceRef.current;
     const canvasFocused = document.activeElement === canvasRef.current;
@@ -1155,7 +1132,6 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
       keyboardSelectionRef.current = resolved;
       setKeyboardSelection(resolved);
     }
-    selectionPositionsRef.current?.(positions);
   }, [frame, keyboardSelection, presentation, selectedAtoms]);
 
   const keyboardLabel = keyboardSelection
@@ -3487,23 +3463,21 @@ function ribbonNavigationInstances(
 export function updateSelectionMarkers(
   state: SelectionRenderState,
   selectedAtoms: AtomSelection[],
-  collectPositions = true,
-): Float64Array | null {
+): void {
   const model = state.model;
   if (!model) {
     state.selection.clear();
     state.selectionPoints.visible = false;
-    return null;
+    return;
   }
 
   let visible = 0;
-  const selected = new Map<string, number>();
-  selectedAtoms.forEach(({ atom, image }, index) => {
+  const selected = new Set<string>();
+  selectedAtoms.forEach(({ atom, image }) => {
     if (atom >= 0 && atom < model.count && validCellOffset(image)) {
-      selected.set(selectionKey(atom, image), index);
+      selected.add(selectionKey(atom, image));
     }
   });
-  const positions = collectPositions ? new Float64Array(selectedAtoms.length * 3) : null;
   let pointAttribute: THREE.BufferAttribute | null = null;
   let pointPositions: Float32Array | null = null;
   const currentPointAttribute = state.selectionPoints.geometry.getAttribute("position");
@@ -3530,18 +3504,15 @@ export function updateSelectionMarkers(
     }
     pointPositions = pointAttribute.array as Float32Array;
   }
-  const found = collectPositions ? new Uint8Array(selectedAtoms.length) : null;
   const point = new THREE.Vector3();
   const rendered = new Set<string>();
   const addMarker = (
     selectedAtom: number,
     key: string,
-    selectedIndex: number,
     markerPosition: THREE.Vector3,
   ) => {
     if (rendered.has(key)) return;
     rendered.add(key);
-    if (positions) markerPosition.toArray(positions, selectedIndex * 3);
     if (pointPositions) {
       markerPosition.toArray(pointPositions, visible * 3);
     } else {
@@ -3555,13 +3526,11 @@ export function updateSelectionMarkers(
       marker.scale.setScalar(Math.max(0.24, model.radii[selectedAtom] || 0.3) * 1.35);
       marker.visible = true;
     }
-    if (found) found[selectedIndex] = 1;
     visible += 1;
   };
   for (const [key, target] of state.ribbonSelections ?? []) {
-    const selectedIndex = selected.get(key);
-    if (selectedIndex !== undefined) {
-      addMarker(target.selection.atom, key, selectedIndex, target.position);
+    if (selected.has(key)) {
+      addMarker(target.selection.atom, key, target.position);
     }
   }
   for (let instance = 0; instance < state.instanceToAtom.length; instance += 1) {
@@ -3574,8 +3543,7 @@ export function updateSelectionMarkers(
       (state.baseImages[baseOffset + 2] ?? 0) + state.instanceImages[imageOffset + 2],
     ];
     const key = selectionKey(selectedAtom, image);
-    const selectedIndex = selected.get(key);
-    if (selectedIndex === undefined) continue;
+    if (!selected.has(key)) continue;
     setInstancePosition(
       point,
       model,
@@ -3583,7 +3551,7 @@ export function updateSelectionMarkers(
       state.instanceToAtom,
       state.instanceImages,
     );
-    addMarker(selectedAtom, key, selectedIndex, point);
+    addMarker(selectedAtom, key, point);
   }
   const visibleRings = markers.clearRingMarkers ? 0 : visible;
   while (state.selection.children.length > visibleRings) {
@@ -3597,9 +3565,6 @@ export function updateSelectionMarkers(
     state.selectionPoints.geometry.setDrawRange(0, 0);
     state.selectionPoints.visible = false;
   }
-  return positions && found && selectedAtoms.length > 0 && found.every((value) => value === 1)
-    ? positions
-    : null;
 }
 
 function updateKeyboardFocus(
@@ -3661,23 +3626,6 @@ function setKeyboardFocusInstance(
     Math.max(0.24, model.radii[selection.atom] || 0.3) * 1.62,
   );
   state.keyboardFocus.visible = true;
-}
-
-export function nextKeyboardAtomSelection(
-  instanceToAtom: Uint32Array,
-  instanceImages: Int8Array,
-  current: AtomSelection | null,
-  direction: number,
-  baseImages: Int32Array = new Int32Array(),
-): AtomSelection | null {
-  return nextKeyboardAtomCursor(
-    instanceToAtom,
-    instanceImages,
-    current,
-    null,
-    direction,
-    baseImages,
-  )?.selection ?? null;
 }
 
 function pickedAtom(hit: THREE.Intersection, state: SceneState): AtomSelection | null {
@@ -3984,27 +3932,6 @@ function proteinCartoonFitTrace(
   const positions = new Float32Array(points.length * 3);
   points.forEach((point, index) => point.center.toArray(positions, index * 3));
   return { positions, points };
-}
-
-export function unwrappedBackboneTrace(model: PreparedScene): Float32Array {
-  const trace = new Float32Array(model.backbone.length * 3);
-  let previous: THREE.Vector3 | null = null;
-  let previousRun: number | undefined;
-  for (let index = 0; index < model.backbone.length; index += 1) {
-    const run = model.backbone[index].runIndex;
-    if (index > 0 && run !== previousRun) previous = null;
-    const raw = new THREE.Vector3().fromArray(
-      model.positions,
-      model.backbone[index].ca * 3,
-    );
-    const point: THREE.Vector3 = previous
-      ? unwrapPointNear(previous, raw, model.basis, model.pbc)
-      : raw;
-    point.toArray(trace, index * 3);
-    previous = point;
-    previousRun = run;
-  }
-  return trace;
 }
 
 export function captureCameraState(

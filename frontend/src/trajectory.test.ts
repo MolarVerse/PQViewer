@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   advancePlaybackFrame,
-  advanceScheduledPlaybackFrame,
   normalizePlaybackFps,
   normalizePlaybackStride,
   playbackPrefetchIndices,
@@ -100,38 +99,6 @@ describe("playback timing", () => {
 });
 
 describe("scheduled playback", () => {
-  it("composes missed clock steps with the selected stride", () => {
-    expect(advanceScheduledPlaybackFrame(
-      8,
-      10,
-      { mode: "loop", stride: 1 },
-      { stepCount: 3 },
-    )).toEqual({
-      frameIndex: 1,
-      direction: 1,
-      continuePlaying: true,
-    });
-    expect(advanceScheduledPlaybackFrame(
-      4,
-      10,
-      { mode: "once", stride: 2 },
-      { stepCount: 3 },
-    )).toEqual({
-      frameIndex: 9,
-      direction: 1,
-      continuePlaying: false,
-    });
-    expect(advanceScheduledPlaybackFrame(
-      3,
-      5,
-      { mode: "rock", stride: 2 },
-      { stepCount: 3 },
-    )).toEqual(advancePlaybackFrame(3, 5, {
-      mode: "rock",
-      stride: 6,
-    }));
-  });
-
   it("prefetches in the active playback direction", () => {
     expect(playbackPrefetchIndices(0, 100, {
       mode: "loop",

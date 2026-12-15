@@ -2,34 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   measureAtomSelection,
   selectedAtomPositions,
-  updateAtomSelection,
   updateSceneSelection,
 } from "./selection";
-
-describe("atom selection", () => {
-  it("replaces the current selection", () => {
-    const current = [4, 2];
-
-    expect(updateAtomSelection(current, 7, "replace")).toEqual([7]);
-    expect(current).toEqual([4, 2]);
-  });
-
-  it("appends toggled atoms in selection order", () => {
-    expect(updateAtomSelection([4, 2], 7, "toggle")).toEqual([4, 2, 7]);
-  });
-
-  it("removes an existing atom without reordering the rest", () => {
-    expect(updateAtomSelection([4, 2, 7], 2, "toggle")).toEqual([4, 7]);
-  });
-
-  it("rejects invalid atom indices and malformed state", () => {
-    expect(() => updateAtomSelection([], -1, "replace")).toThrow(RangeError);
-    expect(() => updateAtomSelection([], 1.5, "toggle")).toThrow(RangeError);
-    expect(() => updateAtomSelection([2, 2], 3, "toggle")).toThrow(
-      "Atom selection contains duplicates",
-    );
-  });
-});
 
 describe("periodic image selection", () => {
   const primary = { atom: 4, image: [0, 0, 0] as [number, number, number] };

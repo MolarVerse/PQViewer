@@ -49,22 +49,6 @@ interface PeriodicContext {
   r: number[][];
 }
 
-export function updateAtomSelection(
-  current: readonly number[],
-  atomIndex: number,
-  mode: AtomSelectionMode,
-): number[] {
-  assertSelection(current);
-  assertAtomIndex(atomIndex);
-
-  if (mode === "replace") return [atomIndex];
-  if (mode !== "toggle") throw new TypeError(`Unknown selection mode: ${String(mode)}`);
-
-  const selectedIndex = current.indexOf(atomIndex);
-  if (selectedIndex === -1) return [...current, atomIndex];
-  return current.filter((_, index) => index !== selectedIndex);
-}
-
 export function updateSceneSelection(
   current: readonly AtomSelection[],
   selection: AtomSelection,
@@ -195,15 +179,6 @@ function failure(
   return { ok: false, atomIndices, reason };
 }
 
-function assertSelection(selection: readonly number[]): void {
-  const seen = new Set<number>();
-  for (const atomIndex of selection) {
-    assertAtomIndex(atomIndex);
-    if (seen.has(atomIndex)) throw new TypeError("Atom selection contains duplicates");
-    seen.add(atomIndex);
-  }
-}
-
 function assertSceneSelection(selection: readonly AtomSelection[]): void {
   const seen = new Set<string>();
   for (const item of selection) {
@@ -245,12 +220,6 @@ function hasFiniteCellVectors(cell: ArrayLike<number> | null): cell is ArrayLike
     if (!Number.isFinite(cell[index])) return false;
   }
   return true;
-}
-
-function assertAtomIndex(atomIndex: number): void {
-  if (!isAtomIndex(atomIndex)) {
-    throw new RangeError("Atom index must be a non-negative integer");
-  }
 }
 
 function isAtomIndex(atomIndex: number): boolean {

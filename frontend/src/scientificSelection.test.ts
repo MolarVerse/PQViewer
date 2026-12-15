@@ -194,13 +194,13 @@ describe("spatial selection and summaries", () => {
     });
     const index = new SelectionIndex(source);
 
-    expect(index.withinDistance({ atom: 0, image: [200, 0, 0] }, 2).map(
+    expect(index.withinDistanceOf([{ atom: 0, image: [200, 0, 0] }], 2).map(
       ({ atom, image }) => [atom, image],
     )).toEqual([
       [0, [200, 0, 0]],
       [1, [-20, 0, 0]],
     ]);
-    expect(index.withinDistance({ atom: 0, image: [201, 0, 0] }, 0.1)).toEqual([
+    expect(index.withinDistanceOf([{ atom: 0, image: [201, 0, 0] }], 0.1)).toEqual([
       { atom: 0, image: [201, 0, 0] },
     ]);
   });
@@ -362,7 +362,7 @@ describe("large selection index", () => {
     const anchor = { atom: 50_000, image: [0, 0, 0] } as AtomSelection;
 
     expect(index.selectElement("O")).toHaveLength(50_000);
-    expect(index.withinDistance(anchor, 1.01).map(({ atom }) => atom)).toEqual([
+    expect(index.withinDistanceOf([anchor], 1.01).map(({ atom }) => atom)).toEqual([
       49_999,
       50_000,
       50_001,

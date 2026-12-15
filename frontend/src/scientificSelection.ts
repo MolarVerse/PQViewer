@@ -365,10 +365,6 @@ export class SelectionIndex {
     return this.collectVisible((atom) => this.context.waterAtoms.has(atom));
   }
 
-  withinDistance(anchor: AtomSelection, distance: number): AtomSelection[] {
-    return this.withinDistanceOf([anchor], distance);
-  }
-
   withinDistanceOf(
     anchors: readonly AtomSelection[],
     distance: number,

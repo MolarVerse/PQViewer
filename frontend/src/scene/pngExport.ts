@@ -115,36 +115,6 @@ export function flipRgbaRowsInPlace(pixels: Uint8Array, width: number, height: n
   }
 }
 
-export async function encodeRgbaPng(pixels: Uint8Array, width: number, height: number): Promise<Blob> {
-  flipRgbaRowsInPlace(pixels, width, height);
-  const clamped = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength);
-  if (typeof OffscreenCanvas !== "undefined") {
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("PNG encoder is unavailable");
-    const image = context.createImageData(width, height);
-    image.data.set(clamped);
-    context.putImageData(image, 0, 0);
-    const blob = await canvas.convertToBlob({ type: "image/png" });
-    if (blob.size === 0) throw new Error("PNG encoder returned an empty file");
-    return blob;
-  }
-  if (typeof document === "undefined") throw new Error("PNG encoder is unavailable");
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("PNG encoder is unavailable");
-  const image = context.createImageData(width, height);
-  image.data.set(clamped);
-  context.putImageData(image, 0, 0);
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((value) => value ? resolve(value) : reject(new Error("PNG encoding failed")), "image/png");
-  });
-  if (blob.size === 0) throw new Error("PNG encoder returned an empty file");
-  return blob;
-}
-
 function positiveInteger(value: number, label: string): number {
   if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`PNG export ${label} must be a positive integer`);
   return value;

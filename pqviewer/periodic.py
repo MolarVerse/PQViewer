@@ -76,18 +76,6 @@ def apply_image_shifts(
     return values + lattice_shifts.astype(np.float64) @ basis
 
 
-def centered_wrap(
-    cell: Cell,
-    positions: np.ndarray,
-    pbc: Sequence[bool],
-    *,
-    origin: Sequence[float] = (0.0, 0.0, 0.0),
-) -> tuple[np.ndarray, np.ndarray]:
-    """Wrap coordinates and return the applied integer lattice shifts."""
-    shifts = centered_image_shifts(cell, positions, pbc, origin=origin)
-    return apply_image_shifts(cell, positions, shifts), shifts
-
-
 def unwrap_image_step(
     previous_cell: Cell,
     previous_positions: np.ndarray,

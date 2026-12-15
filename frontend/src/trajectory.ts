@@ -140,19 +140,6 @@ export function advancePlaybackFrame(
   };
 }
 
-export function advanceScheduledPlaybackFrame(
-  frameIndex: number,
-  frameCount: number,
-  options: PlaybackOptions,
-  schedule: Pick<PlaybackSchedule, "stepCount">,
-): PlaybackStep {
-  return advancePlaybackFrame(frameIndex, frameCount, {
-    ...options,
-    stride: normalizePlaybackStride(options.stride ?? 1)
-      * normalizePlaybackStride(schedule.stepCount),
-  });
-}
-
 export function runScheduledPlaybackTick(
   nowMs: number,
   requestAnchorMs: number,

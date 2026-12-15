@@ -9,14 +9,12 @@ import {
   hasRenderablePolyhedra,
   isAdditivePick,
   nextKeyboardAtomCursor,
-  nextKeyboardAtomSelection,
   periodicBondSegments,
   ribbonSelectionForFace,
   sceneCapabilities,
   selectionsInRectangle,
   selectionMarkerState,
   selectedDisplayedPosition,
-  unwrappedBackboneTrace,
   updateSelectionMarkers,
 } from "./MoleculeScene";
 import type { SelectionRenderState } from "./MoleculeScene";
@@ -229,19 +227,19 @@ describe("selection marker scaling", () => {
       image: [0, 0, 0] as [number, number, number],
     }));
 
-    updateSelectionMarkers(state, selections.slice(0, 2), false);
+    updateSelectionMarkers(state, selections.slice(0, 2));
     expect(state.selection.children).toHaveLength(2);
     expect(state.selectionPoints.visible).toBe(false);
 
     const started = performance.now();
-    updateSelectionMarkers(state, selections, false);
+    updateSelectionMarkers(state, selections);
     const firstAttribute = pointGeometry.getAttribute("position");
     expect(state.selection.children).toHaveLength(0);
     expect(state.selectionPoints.visible).toBe(true);
     expect(pointGeometry.drawRange.count).toBe(count);
     expect(firstAttribute.count).toBe(count);
 
-    updateSelectionMarkers(state, selections, false);
+    updateSelectionMarkers(state, selections);
     expect(pointGeometry.getAttribute("position")).toBe(firstAttribute);
     expect(pointGeometry.drawRange.count).toBe(count);
     expect(performance.now() - started).toBeLessThan(3_000);
@@ -290,9 +288,9 @@ describe("selection marker scaling", () => {
       ]]),
     };
 
-    expect([...(updateSelectionMarkers(state, [selection]) ?? [])]).toEqual([
-      5, 2, -1,
-    ]);
+    updateSelectionMarkers(state, [selection]);
+    expect(state.selection.children).toHaveLength(1);
+    expect(state.selection.children[0].position.toArray()).toEqual([5, 2, -1]);
   });
 });
 
@@ -306,34 +304,38 @@ describe("keyboard atom navigation", () => {
   ]);
 
   it("cycles through every visible atom image", () => {
-    expect(nextKeyboardAtomSelection(atoms, images, null, 0)).toEqual({
+    expect(nextKeyboardAtomCursor(atoms, images, null, null, 0)?.selection).toEqual({
       atom: 2,
       image: [0, 0, 0],
     });
-    expect(nextKeyboardAtomSelection(
+    expect(nextKeyboardAtomCursor(
       atoms,
       images,
       { atom: 2, image: [0, 0, 0] },
+      null,
       1,
-    )).toEqual({ atom: 4, image: [0, 0, 0] });
-    expect(nextKeyboardAtomSelection(
+    )?.selection).toEqual({ atom: 4, image: [0, 0, 0] });
+    expect(nextKeyboardAtomCursor(
       atoms,
       images,
       { atom: 2, image: [1, 0, 0] },
+      null,
       1,
-    )).toEqual({ atom: 7, image: [0, 0, 0] });
-    expect(nextKeyboardAtomSelection(
+    )?.selection).toEqual({ atom: 7, image: [0, 0, 0] });
+    expect(nextKeyboardAtomCursor(
       atoms,
       images,
       { atom: 2, image: [1, 0, 0] },
+      null,
       -1,
-    )).toEqual({ atom: 4, image: [0, 0, 0] });
-    expect(nextKeyboardAtomSelection(
+    )?.selection).toEqual({ atom: 4, image: [0, 0, 0] });
+    expect(nextKeyboardAtomCursor(
       atoms,
       images,
       { atom: 7, image: [0, 0, 0] },
+      null,
       1,
-    )).toEqual({ atom: 2, image: [0, 0, 0] });
+    )?.selection).toEqual({ atom: 2, image: [0, 0, 0] });
   });
 
   it("continues from a validated instance cursor", () => {
@@ -386,26 +388,28 @@ describe("keyboard atom navigation", () => {
 
   it("uses the traversal edge when the current atom is stale", () => {
     const stale = { atom: 9, image: [0, 0, 0] as [number, number, number] };
-    expect(nextKeyboardAtomSelection(atoms, images, stale, 1)).toEqual({
+    expect(nextKeyboardAtomCursor(atoms, images, stale, null, 1)?.selection).toEqual({
       atom: 2,
       image: [0, 0, 0],
     });
-    expect(nextKeyboardAtomSelection(atoms, images, stale, -1)).toEqual({
+    expect(nextKeyboardAtomCursor(atoms, images, stale, null, -1)?.selection).toEqual({
       atom: 7,
       image: [0, 0, 0],
     });
   });
 
   it("ignores malformed image mappings", () => {
-    expect(nextKeyboardAtomSelection(
+    expect(nextKeyboardAtomCursor(
       new Uint32Array([3]),
       new Int8Array([1, 0, 0]),
       null,
+      null,
       0,
-    )).toEqual({ atom: 3, image: [1, 0, 0] });
-    expect(nextKeyboardAtomSelection(
+    )?.selection).toEqual({ atom: 3, image: [1, 0, 0] });
+    expect(nextKeyboardAtomCursor(
       new Uint32Array([3]),
       new Int8Array([0, 0]),
+      null,
       null,
       0,
     )).toBeNull();
@@ -1540,38 +1544,6 @@ describe("scientific representations", () => {
       [0, 0], [1, 0], [2, 0],
       [3, 1], [4, 1], [5, 1],
     ]);
-  });
-
-  it("frames a periodic protein from the same unwrapped trace as its ribbon", () => {
-    const model: PreparedScene = {
-      count: 3,
-      atomicNumbers: [6, 6, 6],
-      positions: new Float32Array([4.5, 0, 0, -4.8, 0, 0, -4.1, 0, 0]),
-      baseImages: new Int32Array(9),
-      basis: createCellBasis(new Float32Array([10, 0, 0, 0, 10, 0, 0, 0, 10])),
-      cellCenter: new THREE.Vector3(),
-      displayTransform: new THREE.Matrix3(),
-      pbc: [true, false, false],
-      bonds: [],
-      waterAtoms: new Set(),
-      visibleAtoms: [0, 1, 2],
-      images: [[0, 0, 0]],
-      instanceToAtom: new Uint32Array([0, 1, 2]),
-      instanceImages: new Int8Array(9),
-      radii: [0, 0, 0],
-      backbone: [0, 1, 2].map((ca, residueIndex) => ({
-        residueIndex,
-        n: ca,
-        ca,
-        c: ca,
-        o: ca,
-      })),
-    };
-
-    const trace = unwrappedBackboneTrace(model);
-    expect(trace[0]).toBeCloseTo(4.5);
-    expect(trace[3]).toBeCloseTo(5.2);
-    expect(trace[6]).toBeCloseTo(5.9);
   });
 
   it("keeps ribbon picking and rectangle selection on displayed images", () => {
