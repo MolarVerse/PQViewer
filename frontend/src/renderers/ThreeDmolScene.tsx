@@ -121,12 +121,14 @@ const LIGHT_PALETTE = {
   collision: "#C64236",
   polyhedron: "#6F98A7",
   polyhedronEdge: "#425476",
+  cellOpacity: 0.62,
+  polyhedronOpacity: 0.61,
 };
 
 const DARK_PALETTE = {
   background: "#1C1C1C",
   bond: "#B8C4C5",
-  cell: "#6BAAB7",
+  cell: "#8FC3CF",
   selection: "#72D4DF",
   keyboard: "#F2A66F",
   force: "#F0A75A",
@@ -135,6 +137,9 @@ const DARK_PALETTE = {
   collision: "#F07167",
   polyhedron: "#72AFC0",
   polyhedronEdge: "#B7CDE1",
+  // Translucent shapes over a dark background need more opacity to keep their color.
+  cellOpacity: 0.9,
+  polyhedronOpacity: 0.82,
 };
 
 const MAX_SELECTION_MARKERS = 512;
@@ -351,7 +356,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         runtime.background = palette.background;
       }
       addBondShape(runtime.viewer, plan.shapeBondSegments, presentation, palette.bond);
-      addCellShape(runtime.viewer, plan.cellSegments, palette.cell);
+      addCellShape(runtime.viewer, plan.cellSegments, palette.cell, palette.cellOpacity);
       addCollisionShape(runtime.viewer, plan.collisionSegments, palette.collision);
       addVectorShapes(
         runtime.viewer,
@@ -974,16 +979,17 @@ function addCellShape(
   viewer: GLViewer,
   segments: readonly Segment[],
   color: string,
+  opacity: number,
 ): void {
   if (segments.length === 0) return;
-  const shape = viewer.addShape({ color, opacity: 0.62 });
+  const shape = viewer.addShape({ color, opacity });
   for (const segment of segments) {
     shape.addCylinder({
       start: xyz(segment.from),
       end: xyz(segment.to),
       radius: 0.01,
       color,
-      opacity: 0.62,
+      opacity,
       fromCap: "flat",
       toCap: "flat",
     });
@@ -1207,7 +1213,7 @@ function addPolyhedraShape(
     normalArr,
     faceArr: Array.from({ length: position.count }, (_, index) => index),
     color: vertexColors,
-    opacity: 0.61,
+    opacity: palette.polyhedronOpacity,
   });
   const edges = geometry.userData.edgePositions;
   if (edges instanceof Float32Array) {

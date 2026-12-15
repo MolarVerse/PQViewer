@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- Dark mode is easier to read: measurement plots use brighter lines and show their grid again (it was missing in light mode too), the cell box and polyhedra are clearer, and selected buttons use a calmer color.
+
 ## [0.6.0] - 2026-12-15
 
 ### Dark mode

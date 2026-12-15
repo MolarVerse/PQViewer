@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
+import { useResolvedScheme } from "@molarverse/pq-design";
 import type { PlotLine, PlotShelfData } from "./trajectoryStudy";
 
 const DEFAULT_PLOT_WIDTH = 720;
@@ -64,6 +65,7 @@ export interface MeasurementPlotGeometryOptions {
   bottom?: number;
   discontinuityThreshold?: number;
   maxPoints?: number;
+  scheme?: "light" | "dark";
   yDomain?: [number, number];
 }
 
@@ -115,6 +117,18 @@ const DEFAULT_LINE_COLORS = Object.freeze([
   "#366e83",
   "#9a4d62",
 ]);
+
+// Brighter partners of the default line colors for the dark theme; downloads keep the light ones.
+const DARK_LINE_COLORS: Readonly<Record<string, string>> = Object.freeze({
+  "#137f78": "#3ddbd9",
+  "#b35c2e": "#ff832b",
+  "#5468a8": "#78a9ff",
+  "#8b5a91": "#be95ff",
+  "#4f7b45": "#6fdc8c",
+  "#b08524": "#f1c21b",
+  "#366e83": "#5fb3cc",
+  "#9a4d62": "#ff7eb6",
+});
 
 export function MeasurementPlot({
   title,
@@ -183,6 +197,7 @@ export function PlotShelf({
   onExportSvg,
   onExportPdf,
 }: PlotShelfProps) {
+  const scheme = useResolvedScheme();
   const {
     title,
     xLabel: axisLabel,
@@ -242,8 +257,9 @@ export function PlotShelf({
             MAX_PLOT_POINTS,
             Math.ceil((layout.right - layout.left) * 2),
           ),
+          scheme,
         }),
-    [chartSize, layout, lines, plot.yFloor, pointCount, xValues],
+    [chartSize, layout, lines, plot.yFloor, pointCount, xValues, scheme],
   );
   const currentX = activeDataIndex >= 0
     ? plotXForFrame(activeDataIndex, xValues, geometry.xDomain, layout.left, layout.right)
@@ -366,7 +382,7 @@ export function PlotShelf({
         <div className="measurement-plot__legend" role="group" aria-label="Current values">
           {sampleText && <output aria-live="off">{sampleText}</output>}
           {lines.map((line, index) => {
-            const color = plotLineColor(line.color, index);
+            const color = plotLineColor(line.color, index, scheme);
             const value = currentValues[index];
             const text = activeDataIndex < 0
               ? null
@@ -546,7 +562,7 @@ export function PlotShelf({
             cx={currentX}
             cy={scaleLinear(value, geometry.yDomain, layout.bottom, layout.top)}
             r={4}
-            style={{ fill: plotLineColor(lines[index].color, index) }}
+            style={{ fill: plotLineColor(lines[index].color, index, scheme) }}
           />
         ))}
 
@@ -747,7 +763,7 @@ export function buildPlotShelfGeometry(
     });
     return {
       id: line.id,
-      color: plotLineColor(line.color, index),
+      color: plotLineColor(line.color, index, options.scheme),
       segments: geometry.segments,
     };
   });
@@ -1138,11 +1154,16 @@ function measurementLabel(title: string): string {
   return separator > 0 ? title.slice(0, separator) : "Measurement";
 }
 
-function plotLineColor(color: string | undefined, index: number): string {
+export function plotLineColor(
+  color: string | undefined,
+  index: number,
+  scheme: "light" | "dark" = "light",
+): string {
   const value = color?.trim();
-  return value && /^#[0-9a-f]{6}$/i.test(value)
+  const light = value && /^#[0-9a-f]{6}$/i.test(value)
     ? value
     : DEFAULT_LINE_COLORS[index % DEFAULT_LINE_COLORS.length];
+  return scheme === "dark" ? DARK_LINE_COLORS[light.toLowerCase()] ?? light : light;
 }
 
 export default MeasurementPlot;
