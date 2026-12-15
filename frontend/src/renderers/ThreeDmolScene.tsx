@@ -7,6 +7,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import { frameArray } from "../api";
+import { atomSelectionLabel } from "../app/format";
 import {
   MAX_DISPLACEMENT_ATOMS,
   MAX_TRAIL_ATOMS,
@@ -58,6 +59,7 @@ import type {
   GLShape,
   GLViewer,
 } from "3dmol";
+import { guardScreenBlit } from "./dmolScreenBlit";
 
 interface ThreeDmolSceneProps extends MoleculeSceneProps {
   onEngineError?: (error: Error) => void;
@@ -227,6 +229,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
             disableFog: true,
             minimumZoomToDistance: 2.4,
           });
+          guardScreenBlit(viewer.getRenderer());
           viewer.setDefaultCartoonQuality(12);
           viewer.setProjection("perspective");
           runtimeRef.current = {
@@ -755,7 +758,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     }), [runtimeVersion]);
 
     const keyboardLabel = keyboardSelection
-      ? `${manifest.topology.symbols?.[keyboardSelection.atom] ?? "Atom"} ${keyboardSelection.atom + 1}`
+      ? atomSelectionLabel(manifest, keyboardSelection)
       : "";
 
     return <>
