@@ -81,6 +81,9 @@ interface DmolRuntime {
   hasSurface: boolean;
   pickSerial: number;
   pointer: Pick<PointerEvent, "pointerType" | "shiftKey" | "metaKey" | "ctrlKey">;
+  // 3Dmol 3.0 moves geometry in place only while no atom is clickable: frames turn picking off,
+  // the next pointer press turns it back on.
+  pickable: boolean;
 }
 
 interface SelectionRectangle {
@@ -227,6 +230,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
               metaKey: false,
               ctrlKey: false,
             },
+            pickable: false,
           };
           let previousAspect = host.clientWidth / Math.max(1, host.clientHeight);
           observer = new ResizeObserver(() => {
@@ -302,15 +306,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         presentation.quality,
       ].join("|");
       if (canUpdateCoordinates) {
-        if (plan.atoms.length > 0) {
-          const coordinates = plan.atoms.map(({ x, y, z }) => [x, y, z]);
-          runtime.model!.setCoordinates([coordinates] as unknown as string, "array");
-          void runtime.model!.setFrame(0);
-          syncDmolAtomProperties(
-            runtime.model!.selectedAtoms({}) as DmolAtomRecord[],
-            plan.atoms,
-          );
-        }
+        if (plan.atoms.length > 0) moveDmolAtoms(runtime, plan.atoms);
       } else {
         runtime.viewer.removeAllModels();
         runtime.model = runtime.viewer.addModel();
@@ -330,19 +326,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         applyModelStyle(activeModel, presentation, plan.atoms.length);
         runtime.styleKey = styleKey;
       }
-      if (!canUpdateCoordinates) {
-        activeModel.setClickable({}, true, (
-          atom: AtomSpec,
-          _viewer: GLViewer,
-          event?: PointerEvent,
-        ) => {
-          runtime.pickSerial += 1;
-          const selection = selectionFromDmolAtom(atom as DmolAtomRecord);
-          if (!selection) return;
-          const pointer = event ?? runtime.pointer;
-          selectRef.current(selection, isAdditivePick(pointer));
-        });
-      }
+      if (!canUpdateCoordinates) enableDmolPicking(runtime, selectRef);
 
       const palette = appearance === "light" ? LIGHT_PALETTE : DARK_PALETTE;
       const forces = frameArray(frame, ["forces", "force"]);
@@ -558,6 +542,11 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
         const runtime = runtimeRef.current;
         if (!runtime) return;
         runtime.pointer = event;
+        if (!runtime.pickable && runtime.model) {
+          // Rebuild the picking shapes before 3Dmol handles this press.
+          enableDmolPicking(runtime, selectRef);
+          runtime.viewer.render();
+        }
         primaryStart = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
         if (!event.shiftKey || event.button !== 0) return;
         start = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
@@ -770,6 +759,54 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
     </>;
   },
 );
+
+function atomsMoved(atoms: readonly DmolAtomRecord[], planAtoms: readonly DmolAtomRecord[]): boolean {
+  for (let index = 0; index < atoms.length; index += 1) {
+    const atom = atoms[index];
+    const next = planAtoms[index];
+    if (atom.x !== next.x || atom.y !== next.y || atom.z !== next.z) return true;
+  }
+  return false;
+}
+
+type SelectRef = { current: (selection: AtomSelection | null, additive: boolean) => void };
+
+function enableDmolPicking(runtime: DmolRuntime, selectRef: SelectRef): void {
+  runtime.model?.setClickable({}, true, (
+    atom: AtomSpec,
+    _viewer: GLViewer,
+    event?: PointerEvent,
+  ) => {
+    runtime.pickSerial += 1;
+    const selection = selectionFromDmolAtom(atom as DmolAtomRecord);
+    if (!selection) return;
+    const pointer = event ?? runtime.pointer;
+    selectRef.current(selection, isAdditivePick(pointer));
+  });
+  runtime.pickable = true;
+}
+
+/** Moves the current model's atoms in place; rebuilds only when 3Dmol cannot. */
+function moveDmolAtoms(runtime: DmolRuntime, planAtoms: readonly DmolAtomRecord[]): void {
+  const model = runtime.model!;
+  const atoms = model.selectedAtoms({}) as DmolAtomRecord[];
+  syncDmolAtomProperties(atoms, planAtoms);
+  if (!atomsMoved(atoms, planAtoms)) return;
+  if (runtime.pickable) {
+    model.setClickable({}, false, () => {});
+    runtime.pickable = false;
+  }
+  for (let index = 0; index < atoms.length; index += 1) {
+    atoms[index].x = planAtoms[index].x;
+    atoms[index].y = planAtoms[index].y;
+    atoms[index].z = planAtoms[index].z;
+  }
+  if (!(model as GLModel & { syncAtomPositions(): boolean }).syncAtomPositions()) {
+    model.setCoordinates([planAtoms.map(({ x, y, z }) => [x, y, z])] as unknown as string, "array");
+    void model.setFrame(0);
+    syncDmolAtomProperties(model.selectedAtoms({}) as DmolAtomRecord[], planAtoms);
+  }
+}
 
 function applyModelStyle(
   model: GLModel,
