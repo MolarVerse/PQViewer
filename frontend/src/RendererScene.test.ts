@@ -7,8 +7,8 @@ describe("renderer selection", () => {
     expect(resolveRendererEngine("?renderer=3dmol")).toBe("3dmol");
   });
 
-  it("does not offer a second interactive engine through the URL", () => {
-    expect(resolveRendererEngine("?renderer=three")).toBe("3dmol");
+  it("opens the three.js engine only when the URL asks for it", () => {
+    expect(resolveRendererEngine("?renderer=three")).toBe("three");
     expect(resolveRendererEngine("?renderer=other")).toBe("3dmol");
   });
 });

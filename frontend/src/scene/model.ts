@@ -21,6 +21,11 @@ export interface Segment {
   to: THREE.Vector3;
 }
 
+export interface BondSegmentBuffer {
+  values: Float32Array;
+  count: number;
+}
+
 export interface PublicationContextAtom {
   atomIndex: number;
   image: CellOffset;
@@ -82,7 +87,7 @@ export interface FrameGeometryPlan {
   atomKind: "none" | "points" | "instances";
   atomCount: number;
   bondKind: "none" | "lines" | "instances";
-  bondSegments: Segment[];
+  bondSegments: BondSegmentBuffer;
   cellLineCount: number;
   forceInstances: number[];
   forceTotal: number;
@@ -94,7 +99,6 @@ export interface FrameGeometryLayout {
   atomKind: FrameGeometryPlan["atomKind"];
   atomCount: number;
   bondKind: FrameGeometryPlan["bondKind"];
-  bondCount: number;
   cellLineCount: number;
   forceCount: number;
   velocityCount: number;
@@ -419,16 +423,17 @@ export function prepareFrameGeometry(
   presentation: ScenePresentation,
   forces: Float32Array | null,
   velocities: Float32Array | null = null,
+  bondBuffer?: BondSegmentBuffer,
 ): FrameGeometryPlan {
   const atomCount = model.instanceToAtom.length;
   const pointAtoms = usesPointAtoms(presentation, atomCount);
   const atomKind = presentation.mode === "ribbon" || atomCount === 0
     ? "none"
     : pointAtoms ? "points" : "instances";
-  const bondSegments = sceneBondSegments(model, presentation);
-  const bondKind = bondSegments.length === 0
+  const bondSegments = writeSceneBondSegments(model, presentation, bondBuffer);
+  const bondKind = bondSegments.count === 0
     ? "none"
-    : presentation.mode === "lines" || pointAtoms || bondSegments.length > MAX_BOND_INSTANCES
+    : presentation.mode === "lines" || pointAtoms || bondSegments.count > MAX_BOND_INSTANCES
       ? "lines"
       : "instances";
   const forceVectors = presentation.forces
@@ -471,6 +476,30 @@ export function prepareFrameVectors(
   };
 }
 
+/** Writes each rendered instance's position (atom plus periodic image) into `target`. */
+export function writeInstanceCenters(model: PreparedScene, target: Float32Array): void {
+  const { positions, instanceToAtom, instanceImages, basis } = model;
+  const [a, b, c] = basis?.vectors ?? [null, null, null];
+  for (let instance = 0; instance < instanceToAtom.length; instance += 1) {
+    const atom = instanceToAtom[instance] * 3;
+    const offset = instance * 3;
+    let x = positions[atom];
+    let y = positions[atom + 1];
+    let z = positions[atom + 2];
+    if (a && b && c) {
+      const i = instanceImages[offset];
+      const j = instanceImages[offset + 1];
+      const k = instanceImages[offset + 2];
+      x += a.x * i + b.x * j + c.x * k;
+      y += a.y * i + b.y * j + c.y * k;
+      z += a.z * i + b.z * j + c.z * k;
+    }
+    target[offset] = x;
+    target[offset + 1] = y;
+    target[offset + 2] = z;
+  }
+}
+
 export function usesPointAtoms(presentation: ScenePresentation, atomCount: number): boolean {
   return presentation.mode === "lines"
     || atomCount > MAX_ATOM_INSTANCES
@@ -486,7 +515,6 @@ export function frameGeometryLayout(plan: FrameGeometryPlan): FrameGeometryLayou
     atomKind: plan.atomKind,
     atomCount: plan.atomCount,
     bondKind: plan.bondKind,
-    bondCount: plan.bondSegments.length,
     cellLineCount: plan.cellLineCount,
     forceCount: plan.forceInstances.length,
     velocityCount: plan.velocityInstances.length,
@@ -497,7 +525,6 @@ export function sameFrameGeometryLayout(left: FrameGeometryLayout, right: FrameG
   return left.atomKind === right.atomKind
     && left.atomCount === right.atomCount
     && left.bondKind === right.bondKind
-    && left.bondCount === right.bondCount
     && left.cellLineCount === right.cellLineCount
     && left.forceCount === right.forceCount
     && left.velocityCount === right.velocityCount;
@@ -533,29 +560,58 @@ export function sceneBondSegments(
   model: PreparedScene,
   presentation: ScenePresentation,
 ): Segment[] {
+  const { values, count } = writeSceneBondSegments(model, presentation);
+  const segments: Segment[] = [];
+  for (let index = 0; index < count; index += 1) {
+    segments.push({
+      from: new THREE.Vector3().fromArray(values, index * 6),
+      to: new THREE.Vector3().fromArray(values, index * 6 + 3),
+    });
+  }
+  return segments;
+}
+
+/** Writes bond segments as [from xyz, to xyz] runs; reuses `target` when it is large enough. */
+export function writeSceneBondSegments(
+  model: PreparedScene,
+  presentation: ScenePresentation,
+  target: BondSegmentBuffer = { values: new Float32Array(0), count: 0 },
+): BondSegmentBuffer {
+  target.count = 0;
   if (
     !presentation.bonds
     || presentation.mode === "spacefill"
     || presentation.mode === "ribbon"
     || presentation.mode === "polyhedra"
-  ) return [];
-  const visible = new Set(model.visibleAtoms);
+  ) return target;
+  const visible = new Uint8Array(model.count);
+  for (const atom of model.visibleAtoms) visible[atom] = 1;
   const periodicCoordinates = presentation.wrap === "atom" || presentation.wrap === "unwrapped";
-  const includedImages = new Set(model.images.map(cellOffsetKey));
-  const segments: Segment[] = [];
+  const isDirect = directBondTest(model, presentation.wrap);
+  const positions = model.positions;
+  let includedImages: Set<string> | null = null;
   const bonds = displayedBondPairs(model, presentation);
+  const pushSegment = ({ from, to }: Segment, shift: THREE.Vector3) => {
+    appendSegment(
+      target,
+      from.x + shift.x, from.y + shift.y, from.z + shift.z,
+      to.x + shift.x, to.y + shift.y, to.z + shift.z,
+    );
+  };
   for (const image of model.images) {
     const shift = imageTranslation(image, model.basis);
     for (const [a, b] of bonds) {
-      if (!visible.has(a) || !visible.has(b)) continue;
-      if (periodicCoordinates) {
-        const bondShift = minimumImageBondShift(
-          model.positions,
-          a,
-          b,
-          model.basis,
-          model.pbc,
+      if (!visible[a] || !visible[b]) continue;
+      if (isDirect(a, b)) {
+        appendSegment(
+          target,
+          positions[a * 3] + shift.x, positions[a * 3 + 1] + shift.y, positions[a * 3 + 2] + shift.z,
+          positions[b * 3] + shift.x, positions[b * 3 + 1] + shift.y, positions[b * 3 + 2] + shift.z,
         );
+        continue;
+      }
+      if (periodicCoordinates) {
+        const bondShift = minimumImageBondShift(positions, a, b, model.basis, model.pbc);
         if (bondShift.some((value) => value !== 0)) {
           const peerImage: CellOffset = [
             image[0] + bondShift[0],
@@ -563,29 +619,93 @@ export function sceneBondSegments(
             image[2] + bondShift[2],
           ];
           if (presentation.wrap === "atom" && model.images.length === 1) {
-            for (const { from, to } of periodicBondSegments(model.positions, a, b, model.basis, model.pbc, model.cellCenter)) {
-              segments.push({ from: from.add(shift), to: to.add(shift) });
+            for (const segment of periodicBondSegments(positions, a, b, model.basis, model.pbc, model.cellCenter)) {
+              pushSegment(segment, shift);
             }
             continue;
           }
+          includedImages ??= new Set(model.images.map(cellOffsetKey));
           if (!includedImages.has(cellOffsetKey(peerImage))) continue;
-          segments.push({
-            from: new THREE.Vector3().fromArray(model.positions, a * 3).add(shift),
-            to: new THREE.Vector3().fromArray(model.positions, b * 3)
-              .add(imageTranslation(peerImage, model.basis)),
-          });
+          const peerShift = imageTranslation(peerImage, model.basis);
+          appendSegment(
+            target,
+            positions[a * 3] + shift.x, positions[a * 3 + 1] + shift.y, positions[a * 3 + 2] + shift.z,
+            positions[b * 3] + peerShift.x, positions[b * 3 + 1] + peerShift.y, positions[b * 3 + 2] + peerShift.z,
+          );
           continue;
         }
       }
       const base = presentation.wrap === "atom"
-        ? periodicBondSegments(model.positions, a, b, model.basis, model.pbc, model.cellCenter)
+        ? periodicBondSegments(positions, a, b, model.basis, model.pbc, model.cellCenter)
         : presentation.wrap === "unwrapped"
-          ? unwrappedBondSegments(model.positions, a, b, model.basis, model.pbc)
-          : [directBondSegment(model.positions, a, b)];
-      base.forEach(({ from, to }) => segments.push({ from: from.add(shift), to: to.add(shift) }));
+          ? unwrappedBondSegments(positions, a, b, model.basis, model.pbc)
+          : [directBondSegment(positions, a, b)];
+      base.forEach((segment) => pushSegment(segment, shift));
     }
   }
-  return segments;
+  return target;
+}
+
+function appendSegment(
+  target: BondSegmentBuffer,
+  ax: number, ay: number, az: number,
+  bx: number, by: number, bz: number,
+): void {
+  const offset = target.count * 6;
+  if (offset + 6 > target.values.length) {
+    const grown = new Float32Array(Math.max(96, target.values.length * 2));
+    grown.set(target.values);
+    target.values = grown;
+  }
+  const values = target.values;
+  values[offset] = ax;
+  values[offset + 1] = ay;
+  values[offset + 2] = az;
+  values[offset + 3] = bx;
+  values[offset + 4] = by;
+  values[offset + 5] = bz;
+  target.count += 1;
+}
+
+/**
+ * True when a bond is certainly drawn as one straight segment.
+ * A bond shorter than half the narrowest periodic cell width has the direct vector as its only
+ * minimum image; with atom wrapping both ends must also lie strictly inside the cell.
+ */
+export function directBondTest(model: PreparedScene, wrap: ScenePresentation["wrap"]): (a: number, b: number) => boolean {
+  if (wrap !== "atom" && wrap !== "unwrapped") return () => true;
+  const { basis, pbc, positions } = model;
+  if (!basis || !pbc.some(Boolean)) return () => true;
+  let narrowest = Infinity;
+  for (let axis = 0; axis < 3; axis += 1) {
+    if (pbc[axis]) narrowest = Math.min(narrowest, 1 / basis.reciprocal[axis].length());
+  }
+  const limit = 0.5 * narrowest * (1 - 1e-6);
+  const limitSquared = limit * limit;
+  if (wrap === "unwrapped") {
+    return (a, b) => distanceSquared(positions, a, b) < limitSquared;
+  }
+  const r = basis.reciprocal;
+  const c = model.cellCenter;
+  const inside = (atom: number) => {
+    const x = positions[atom * 3] - c.x;
+    const y = positions[atom * 3 + 1] - c.y;
+    const z = positions[atom * 3 + 2] - c.z;
+    for (let axis = 0; axis < 3; axis += 1) {
+      if (!pbc[axis]) continue;
+      const fraction = x * r[axis].x + y * r[axis].y + z * r[axis].z;
+      if (!(Math.abs(fraction) < 0.5 - 1e-6)) return false;
+    }
+    return true;
+  };
+  return (a, b) => distanceSquared(positions, a, b) < limitSquared && inside(a) && inside(b);
+}
+
+function distanceSquared(positions: Float32Array, a: number, b: number): number {
+  const dx = positions[b * 3] - positions[a * 3];
+  const dy = positions[b * 3 + 1] - positions[a * 3 + 1];
+  const dz = positions[b * 3 + 2] - positions[a * 3 + 2];
+  return dx * dx + dy * dy + dz * dz;
 }
 
 export function publicationBondGeometry(
@@ -1157,70 +1277,158 @@ function wrapMolecules(
   if (!basis || !pbc.some(Boolean) || groups.length === 0) {
     return wrapPositions(source, count, basis, pbc, cellOrigin);
   }
+  const plan = moleculeWrapPlan(groups, bonds, count);
   const result = new Float32Array(source.subarray(0, count * 3));
-  const grouped = new Set<number>();
-  const point = new THREE.Vector3();
-  const sourceFractions = Array.from({ length: count }, (_, atom) => (
-    toFractional(point.fromArray(source, atom * 3), basis)
-  ));
+  const [r0, r1, r2] = basis.reciprocal;
+  const fractions = new Float64Array(count * 3);
+  for (let atom = 0; atom < count; atom += 1) {
+    const x = source[atom * 3];
+    const y = source[atom * 3 + 1];
+    const z = source[atom * 3 + 2];
+    fractions[atom * 3] = x * r0.x + y * r0.y + z * r0.z;
+    fractions[atom * 3 + 1] = x * r1.x + y * r1.y + z * r1.z;
+    fractions[atom * 3 + 2] = x * r2.x + y * r2.y + z * r2.z;
+  }
+  const orthogonal = factorsFor(basis, pbc).orthogonal;
+  const unwrapped = new Float64Array(count * 3);
+  const delta = new THREE.Vector3();
+  const writeCartesian = (atom: number, fx: number, fy: number, fz: number) => {
+    const [a, b, c] = basis.vectors;
+    result[atom * 3] = a.x * fx + b.x * fy + c.x * fz;
+    result[atom * 3 + 1] = a.y * fx + b.y * fy + c.y * fz;
+    result[atom * 3 + 2] = a.z * fx + b.z * fy + c.z * fz;
+  };
+  const { order, parents, starts } = plan;
+  for (let group = 0; group + 1 < starts.length; group += 1) {
+    const first = starts[group];
+    const last = starts[group + 1];
+    if (first === last) continue;
+    for (let index = first; index < last; index += 1) {
+      const atom = order[index];
+      const parent = parents[index];
+      if (parent < 0) {
+        unwrapped[atom * 3] = fractions[atom * 3];
+        unwrapped[atom * 3 + 1] = fractions[atom * 3 + 1];
+        unwrapped[atom * 3 + 2] = fractions[atom * 3 + 2];
+      } else {
+        delta.set(
+          fractions[atom * 3] - fractions[parent * 3],
+          fractions[atom * 3 + 1] - fractions[parent * 3 + 1],
+          fractions[atom * 3 + 2] - fractions[parent * 3 + 2],
+        );
+        if (orthogonal) {
+          if (pbc[0]) delta.x -= centeredLatticeShift(delta.x);
+          if (pbc[1]) delta.y -= centeredLatticeShift(delta.y);
+          if (pbc[2]) delta.z -= centeredLatticeShift(delta.z);
+        } else {
+          delta.copy(minimumImageFraction(delta, basis, pbc));
+        }
+        unwrapped[atom * 3] = unwrapped[parent * 3] + delta.x;
+        unwrapped[atom * 3 + 1] = unwrapped[parent * 3 + 1] + delta.y;
+        unwrapped[atom * 3 + 2] = unwrapped[parent * 3 + 2] + delta.z;
+      }
+    }
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (const atom of groups[group][1]) {
+      cx += unwrapped[atom * 3];
+      cy += unwrapped[atom * 3 + 1];
+      cz += unwrapped[atom * 3 + 2];
+    }
+    const scale = 1 / groups[group][1].length;
+    const sx = pbc[0] ? centeredLatticeShift(cx * scale - cellOrigin[0]) : 0;
+    const sy = pbc[1] ? centeredLatticeShift(cy * scale - cellOrigin[1]) : 0;
+    const sz = pbc[2] ? centeredLatticeShift(cz * scale - cellOrigin[2]) : 0;
+    for (let index = first; index < last; index += 1) {
+      const atom = order[index];
+      writeCartesian(atom, unwrapped[atom * 3] - sx, unwrapped[atom * 3 + 1] - sy, unwrapped[atom * 3 + 2] - sz);
+    }
+  }
+  for (const atom of plan.ungrouped) {
+    let fx = fractions[atom * 3];
+    let fy = fractions[atom * 3 + 1];
+    let fz = fractions[atom * 3 + 2];
+    if (pbc[0]) fx -= centeredLatticeShift(fx - cellOrigin[0]);
+    if (pbc[1]) fy -= centeredLatticeShift(fy - cellOrigin[1]);
+    if (pbc[2]) fz -= centeredLatticeShift(fz - cellOrigin[2]);
+    writeCartesian(atom, fx, fy, fz);
+  }
+  return result;
+}
+
+interface MoleculeWrapPlan {
+  /** Atoms of all groups, each group in breadth-first order from its first atom. */
+  order: Int32Array;
+  /** Atom each entry is unwrapped from; -1 for a group's anchor. */
+  parents: Int32Array;
+  /** Group g spans order[starts[g]] to order[starts[g + 1]]. */
+  starts: Int32Array;
+  ungrouped: Int32Array;
+}
+
+// The traversal depends only on topology, so build it once per molecule grouping.
+const moleculeWrapPlans = new WeakMap<Array<[number, number[]]>, WeakMap<Array<[number, number]>, MoleculeWrapPlan>>();
+
+function moleculeWrapPlan(
+  groups: Array<[number, number[]]>,
+  bonds: Array<[number, number]>,
+  count: number,
+): MoleculeWrapPlan {
+  let byBonds = moleculeWrapPlans.get(groups);
+  if (!byBonds) {
+    byBonds = new WeakMap();
+    moleculeWrapPlans.set(groups, byBonds);
+  }
+  const cached = byBonds.get(bonds);
+  if (cached) return cached;
   const adjacency = Array.from({ length: count }, () => [] as number[]);
   bonds.forEach(([a, b]) => {
     adjacency[a]?.push(b);
     adjacency[b]?.push(a);
   });
+  const order: number[] = [];
+  const parents: number[] = [];
+  const starts: number[] = [0];
+  const grouped = new Uint8Array(count);
   for (const [, atoms] of groups) {
-    if (atoms.length === 0) continue;
-    atoms.forEach((atom) => grouped.add(atom));
-    const members = new Set(atoms);
-    const unwrapped = new Map<number, THREE.Vector3>();
-    const anchor = atoms[0];
-    unwrapped.set(anchor, sourceFractions[anchor].clone());
-    const queue = [anchor];
-    let cursor = 0;
-    while (cursor < queue.length) {
-      const current = queue[cursor];
-      cursor += 1;
-      const currentPosition = unwrapped.get(current)!;
-      for (const peer of adjacency[current]) {
-        if (!members.has(peer) || unwrapped.has(peer)) continue;
-        const delta = minimumImageFraction(
-          sourceFractions[peer].clone().sub(sourceFractions[current]),
-          basis,
-          pbc,
-        );
-        unwrapped.set(peer, currentPosition.clone().add(delta));
-        queue.push(peer);
+    if (atoms.length > 0) {
+      atoms.forEach((atom) => { grouped[atom] = 1; });
+      const members = new Set(atoms);
+      const parentOf = new Map<number, number>();
+      const anchor = atoms[0];
+      parentOf.set(anchor, -1);
+      const queue = [anchor];
+      for (let cursor = 0; cursor < queue.length; cursor += 1) {
+        const current = queue[cursor];
+        for (const peer of adjacency[current]) {
+          if (!members.has(peer) || parentOf.has(peer)) continue;
+          parentOf.set(peer, current);
+          queue.push(peer);
+        }
+      }
+      for (const atom of atoms) {
+        if (parentOf.has(atom)) continue;
+        parentOf.set(atom, anchor);
+        queue.push(atom);
+      }
+      for (const atom of queue) {
+        order.push(atom);
+        parents.push(parentOf.get(atom)!);
       }
     }
-    for (const atom of atoms) {
-      if (unwrapped.has(atom)) continue;
-      const delta = minimumImageFraction(
-        sourceFractions[atom].clone().sub(sourceFractions[anchor]),
-        basis,
-        pbc,
-      );
-      unwrapped.set(atom, sourceFractions[anchor].clone().add(delta));
-    }
-    const centroid = new THREE.Vector3();
-    atoms.forEach((atom) => centroid.add(unwrapped.get(atom)!));
-    centroid.multiplyScalar(1 / atoms.length);
-    const shift = new THREE.Vector3(
-      pbc[0] ? centeredLatticeShift(centroid.x - cellOrigin[0]) : 0,
-      pbc[1] ? centeredLatticeShift(centroid.y - cellOrigin[1]) : 0,
-      pbc[2] ? centeredLatticeShift(centroid.z - cellOrigin[2]) : 0,
-    );
-    atoms.forEach((atom) => toCartesian(unwrapped.get(atom)!.clone().sub(shift), basis).toArray(result, atom * 3));
+    starts.push(order.length);
   }
-  for (let atom = 0; atom < count; atom += 1) {
-    if (grouped.has(atom)) continue;
-    point.fromArray(source, atom * 3);
-    const fractional = toFractional(point, basis);
-    if (pbc[0]) fractional.x -= centeredLatticeShift(fractional.x - cellOrigin[0]);
-    if (pbc[1]) fractional.y -= centeredLatticeShift(fractional.y - cellOrigin[1]);
-    if (pbc[2]) fractional.z -= centeredLatticeShift(fractional.z - cellOrigin[2]);
-    toCartesian(fractional, basis).toArray(result, atom * 3);
-  }
-  return result;
+  const ungrouped: number[] = [];
+  for (let atom = 0; atom < count; atom += 1) if (!grouped[atom]) ungrouped.push(atom);
+  const plan = {
+    order: Int32Array.from(order),
+    parents: Int32Array.from(parents),
+    starts: Int32Array.from(starts),
+    ungrouped: Int32Array.from(ungrouped),
+  };
+  byBonds.set(bonds, plan);
+  return plan;
 }
 
 function moleculeGroups(

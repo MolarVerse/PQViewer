@@ -84,6 +84,20 @@ binding. From home, connect to your institutional VPN and confirm that
 server process, destination node, and remote port. After a VPN disconnect,
 reconnect and restart the tunnel.
 
+## Playback of a large system is slow
+
+Try the GPU renderer preview. Add `?renderer=three` to the viewer address:
+
+```text
+http://127.0.0.1:8765/?renderer=three
+```
+
+It draws atoms and bonds on the graphics card, so the browser does far less work per frame.
+On a phone-speed CPU, a 24,000-atom frame takes about 17 ms instead of about 270 ms.
+
+This is a preview. Molecular surfaces, chain colors and the flat XY, XZ and YZ views are not available in it yet.
+Remove `?renderer=three` from the address to go back to the default view.
+
 ## Reporting a problem
 
 Include the operating system, Python version, browser, input type, exact

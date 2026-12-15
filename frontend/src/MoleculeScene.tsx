@@ -66,11 +66,15 @@ import {
   transformDisplayVector,
   unwrapPointNear,
   usesHighDetailGeometry,
+  writeInstanceCenters,
   usesPointAtoms,
 } from "./scene/model";
+import { AtomImpostors } from "./scene/atomImpostors";
+import { BondSticks, bondCapacity } from "./scene/bondSticks";
 import type {
   BackboneResidue,
   CellBasis,
+  BondSegmentBuffer,
   FrameGeometryLayout,
   FrameGeometryPlan,
   PreparedScene,
@@ -298,7 +302,8 @@ interface SceneState {
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
   root: THREE.Group;
-  atomObject: THREE.InstancedMesh | THREE.Points | null;
+  atomObject: AtomImpostors | THREE.InstancedMesh | THREE.Points | null;
+  bondBuffer: BondSegmentBuffer;
   bonds: THREE.Object3D | null;
   cell: THREE.LineSegments | null;
   forces: THREE.Group | null;
@@ -626,6 +631,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
       controls,
       root,
       atomObject: null,
+      bondBuffer: { values: new Float32Array(0), count: 0 },
       bonds: null,
       cell: null,
       forces: null,
@@ -923,6 +929,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
   useEffect(() => {
     const state = stateRef.current;
     if (!state) return;
+    const started = performance.now();
     if (
       state.topologyManifest !== manifest
       || state.preparedTopology !== preparedTopology
@@ -944,7 +951,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
     if (!activeTopology) return;
     const forces = frameArray(frame, ["forces", "force"]);
     const velocities = frameArray(frame, ["velocities", "velocity", "vel"]);
-    const frameGeometry = prepareFrameGeometry(model, presentation, forces, velocities);
+    const frameGeometry = prepareFrameGeometry(model, presentation, forces, velocities, state.bondBuffer);
     let cachedPolyhedra = polyhedraCapabilityRef.current;
     if (
       !cachedPolyhedra
@@ -1062,6 +1069,12 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
     state.renderConfigKey = configKey;
     state.frameLayout = frameLayout;
     selectionContextRef.current?.(sceneSelectionContext(manifest, model));
+    const canvas = state.renderer.domElement;
+    canvas.dataset.renderer = "three";
+    canvas.dataset.renderedManifest = manifest.name;
+    canvas.dataset.sourceFrameIndex = String(frame?.header.frame_key?.source_index ?? "");
+    canvas.dataset.atomCount = String(model.instanceToAtom.length);
+    canvas.dataset.renderMs = (performance.now() - started).toFixed(1);
 
     const fitContext = { model, manifest, presentation, preset: viewPreset };
     state.fitContext = fitContext;
@@ -2322,6 +2335,15 @@ function applyRenderablePalette(
       colors.setXYZ(instance, color.r, color.g, color.b);
     }
     colors.needsUpdate = true;
+  } else if (state.atomObject instanceof AtomImpostors) {
+    for (let instance = 0; instance < renderedAtoms.length; instance += 1) {
+      const atom = renderedAtoms[instance];
+      state.atomObject.setColorAt(
+        instance,
+        atomColor(manifest, atom, model.atomicNumbers[atom], presentation.color, appearance),
+      );
+    }
+    state.atomObject.commitStyle();
   } else if (state.atomObject instanceof THREE.InstancedMesh) {
     for (let instance = 0; instance < renderedAtoms.length; instance += 1) {
       const atom = renderedAtoms[instance];
@@ -2698,7 +2720,7 @@ function buildFrameRenderables(
     }
     state.bonds = state.polyhedra || unsupportedPolyhedra
       ? null
-      : buildBonds(presentation, palette, frameGeometry.bondKind, frameGeometry.bondSegments);
+      : buildFrameBonds(presentation, palette, frameGeometry.bondKind, frameGeometry.bondSegments);
     if (state.bonds) state.root.add(state.bonds);
     if (state.polyhedra) state.root.add(state.polyhedra);
   }
@@ -2735,7 +2757,7 @@ function updateFrameRenderables(
   if (velocityArrows.length !== frameGeometry.velocityInstances.length) return false;
 
   if (state.atomObject) updateAtoms(state.atomObject, model);
-  if (state.bonds) updateBonds(state.bonds, frameGeometry.bondSegments);
+  if (state.bonds && !updateFrameBonds(state.bonds, frameGeometry.bondSegments)) return false;
   if (state.cell) updateCells(state.cell, model);
   if (state.forces) updateVectors(state.forces, forceArrows);
   if (state.velocities) updateVectors(state.velocities, velocityArrows);
@@ -2749,16 +2771,16 @@ function renderablesMatchFrameGeometry(state: SceneState, frameGeometry: FrameGe
   } else if (frameGeometry.atomKind === "points") {
     if (!(state.atomObject instanceof THREE.Points)
       || state.atomObject.geometry.getAttribute("position").count !== frameGeometry.atomCount) return false;
-  } else if (!(state.atomObject instanceof THREE.InstancedMesh)
-    || state.atomObject.instanceMatrix.count !== frameGeometry.atomCount) return false;
+  } else if (!(state.atomObject instanceof AtomImpostors)
+    || state.atomObject.atomCount !== frameGeometry.atomCount) return false;
 
   if (frameGeometry.bondKind === "none") {
     if (state.bonds) return false;
   } else if (frameGeometry.bondKind === "lines") {
     if (!(state.bonds instanceof THREE.LineSegments)
-      || state.bonds.geometry.getAttribute("position").count !== frameGeometry.bondSegments.length * 2) return false;
-  } else if (!(state.bonds instanceof THREE.InstancedMesh)
-    || state.bonds.instanceMatrix.count !== frameGeometry.bondSegments.length) return false;
+      || state.bonds.geometry.getAttribute("position").count < frameGeometry.bondSegments.count * 2) return false;
+  } else if (!(state.bonds instanceof BondSticks)
+    || state.bonds.capacity < frameGeometry.bondSegments.count) return false;
 
   if (frameGeometry.cellLineCount === 0) {
     if (state.cell) return false;
@@ -2778,8 +2800,13 @@ function vectorLayoutMatches(group: THREE.Group | null, count: number): boolean 
     && heads.instanceMatrix.count === count;
 }
 
-function updateAtoms(object: THREE.InstancedMesh | THREE.Points, model: PreparedScene): void {
+function updateAtoms(object: AtomImpostors | THREE.InstancedMesh | THREE.Points, model: PreparedScene): void {
   const point = new THREE.Vector3();
+  if (object instanceof AtomImpostors) {
+    writeInstanceCenters(model, object.centers);
+    object.commitCenters();
+    return;
+  }
   if (object instanceof THREE.Points) {
     const positions = object.geometry.getAttribute("position") as THREE.BufferAttribute;
     for (let instance = 0; instance < model.instanceToAtom.length; instance += 1) {
@@ -2803,19 +2830,17 @@ function updateAtoms(object: THREE.InstancedMesh | THREE.Points, model: Prepared
   object.computeBoundingSphere();
 }
 
-function updateBonds(object: THREE.Object3D, segments: Segment[]): void {
-  if (object instanceof THREE.LineSegments) {
-    const positions = object.geometry.getAttribute("position") as THREE.BufferAttribute;
-    segments.forEach(({ from, to }, index) => {
-      positions.setXYZ(index * 2, from.x, from.y, from.z);
-      positions.setXYZ(index * 2 + 1, to.x, to.y, to.z);
-    });
-    positions.needsUpdate = true;
-    object.geometry.computeBoundingSphere();
-    return;
-  }
-  if (!(object instanceof THREE.InstancedMesh)) return;
-  updateBondMatrices(object, segments);
+function updateFrameBonds(object: THREE.Object3D, buffer: BondSegmentBuffer): boolean {
+  if (object instanceof BondSticks) return object.setSegments(buffer.values, buffer.count);
+  if (!(object instanceof THREE.LineSegments)) return false;
+  const positions = object.geometry.getAttribute("position") as THREE.BufferAttribute;
+  if (positions.count < buffer.count * 2) return false;
+  (positions.array as Float32Array).set(buffer.values.subarray(0, buffer.count * 6));
+  positions.clearUpdateRanges();
+  positions.addUpdateRange(0, buffer.count * 6);
+  positions.needsUpdate = true;
+  object.geometry.setDrawRange(0, buffer.count * 2);
+  return true;
 }
 
 function updateCells(cell: THREE.LineSegments, model: PreparedScene): void {
@@ -2853,7 +2878,7 @@ function buildAtoms(
   appearance: Appearance,
   publication = false,
   radiusMode?: RepresentationMode,
-): THREE.InstancedMesh | THREE.Points | null {
+): AtomImpostors | THREE.InstancedMesh | THREE.Points | null {
   const count = model.instanceToAtom.length;
   if (count === 0) return null;
   const usePoints = usesPointAtoms(presentation, count);
@@ -2879,6 +2904,24 @@ function buildAtoms(
         sizeAttenuation: true,
       }),
     );
+  }
+
+  if (!publication) {
+    const impostors = new AtomImpostors(
+      count,
+      new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.02 }),
+    );
+    writeInstanceCenters(model, impostors.centers);
+    for (let instance = 0; instance < count; instance += 1) {
+      const atom = model.instanceToAtom[instance];
+      impostors.radii[instance] = radiusMode
+        ? representationRadius(model.atomicNumbers[atom], radiusMode, presentation.atomScale)
+        : model.radii[atom];
+      impostors.setColorAt(instance, atomColor(manifest, atom, model.atomicNumbers[atom], presentation.color, appearance));
+    }
+    impostors.commitCenters();
+    impostors.commitStyle();
+    return impostors;
   }
 
   const segments = publication && count <= 5_000
@@ -2930,26 +2973,66 @@ function buildBonds(
       new THREE.LineBasicMaterial({ color: palette.bond, transparent: true, opacity: palette.bondOpacity }),
     );
   }
-  const radius = (
-    presentation.mode === "licorice"
-      ? 0.14
-      : presentation.mode === "polyhedra" ? 0.025 : 0.045
-  ) * Math.max(0.1, presentation.bondScale);
+  const radius = bondRadius(presentation);
   const radialSegments = publication && segments.length <= 12_000
     ? 16
     : usesHighDetailGeometry(presentation, segments.length) ? 12 : 8;
   const geometry = new THREE.CylinderGeometry(radius, radius, 1, radialSegments, 1, false);
-  const material = new THREE.MeshStandardMaterial({
+  const material = bondMaterial(palette);
+  const mesh = new THREE.InstancedMesh(geometry, material, segments.length);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  updateBondMatrices(mesh, segments);
+  return mesh;
+}
+
+function buildFrameBonds(
+  presentation: ScenePresentation,
+  palette: ScenePalette,
+  kind: FrameGeometryPlan["bondKind"],
+  buffer: BondSegmentBuffer,
+): BondSticks | THREE.LineSegments | null {
+  if (kind === "none" || buffer.count === 0) return null;
+  const capacity = bondCapacity(buffer.count);
+  if (kind === "lines") {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array(capacity * 6), 3).setUsage(THREE.DynamicDrawUsage),
+    );
+    const lines = new THREE.LineSegments(
+      geometry,
+      new THREE.LineBasicMaterial({ color: palette.bond, transparent: true, opacity: palette.bondOpacity }),
+    );
+    lines.frustumCulled = false;
+    updateFrameBonds(lines, buffer);
+    return lines;
+  }
+  const sticks = new BondSticks(
+    capacity,
+    bondRadius(presentation),
+    usesHighDetailGeometry(presentation, buffer.count) ? 12 : 8,
+    bondMaterial(palette),
+  );
+  sticks.setSegments(buffer.values, buffer.count);
+  return sticks;
+}
+
+function bondRadius(presentation: ScenePresentation): number {
+  return (
+    presentation.mode === "licorice"
+      ? 0.14
+      : presentation.mode === "polyhedra" ? 0.025 : 0.045
+  ) * Math.max(0.1, presentation.bondScale);
+}
+
+function bondMaterial(palette: ScenePalette): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
     color: palette.bond,
     roughness: 0.56,
     metalness: 0.01,
     transparent: true,
     opacity: palette.bondOpacity,
   });
-  const mesh = new THREE.InstancedMesh(geometry, material, segments.length);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  updateBondMatrices(mesh, segments);
-  return mesh;
 }
 
 function updateBondMatrices(mesh: THREE.InstancedMesh, segments: Segment[]): void {
@@ -3478,6 +3561,12 @@ export function updateSelectionMarkers(
       selected.add(selectionKey(atom, image));
     }
   });
+  if (selected.size === 0) {
+    state.selection.clear();
+    state.selectionPoints.geometry.setDrawRange(0, 0);
+    state.selectionPoints.visible = false;
+    return;
+  }
   let pointAttribute: THREE.BufferAttribute | null = null;
   let pointPositions: Float32Array | null = null;
   const currentPointAttribute = state.selectionPoints.geometry.getAttribute("position");

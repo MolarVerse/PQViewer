@@ -47,8 +47,8 @@ interface PublicationRequest {
   timeout: number;
 }
 
-export function resolveRendererEngine(_search?: string): RendererEngineId {
-  return "3dmol";
+export function resolveRendererEngine(search = globalThis.location?.search ?? ""): RendererEngineId {
+  return new URLSearchParams(search).get("renderer") === "three" ? "three" : "3dmol";
 }
 
 export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>(
@@ -64,7 +64,7 @@ export const MoleculeScene = forwardRef<MoleculeSceneHandle, MoleculeSceneProps>
       ? { ...presentation, mode: auto?.motifs.length ? "polyhedra" as const : "ball-stick" as const, motifs: auto?.motifs }
       : presentation, [presentation,auto]);
     const props = { ...request, presentation: resolved };
-    const preferredEngine = resolveRendererEngine();
+    const preferredEngine = useMemo(() => resolveRendererEngine(), []);
     const [rendererFailed, setRendererFailed] = useState(false);
     const [fallback, setFallback] = useState(false);
     const [publicationRequest, setPublicationRequest] =

@@ -918,14 +918,14 @@ describe("periodic geometry", () => {
     const scene = prepareScene(manifest([6, 6], [[0, 1]]), source, presentation)!;
 
     const viewport = prepareFrameGeometry(scene, presentation, null);
-    expect(viewport.bondSegments).toHaveLength(0);
+    expect(viewport.bondSegments.count).toBe(0);
     const publication = publicationBondGeometry(scene, presentation, true);
     expect(publication.segments).toHaveLength(0);
     expect(publication.contextAtoms).toHaveLength(0);
 
     const withoutCell = { ...presentation, cell: false };
     const hiddenWithoutCell = prepareFrameGeometry(scene, withoutCell, null);
-    expect(hiddenWithoutCell.bondSegments).toHaveLength(0);
+    expect(hiddenWithoutCell.bondSegments.count).toBe(0);
   });
 
   it("centers an unwrapped structure on its displayed image", () => {
@@ -1258,7 +1258,7 @@ describe("scientific representations", () => {
     const replicatedGeometry = prepareFrameGeometry(bondedReplicas, presentation, null);
     expect(replicatedGeometry.atomKind).toBe("points");
     expect(replicatedGeometry.bondKind).toBe("lines");
-    expect(replicatedGeometry.bondSegments).toHaveLength(5);
+    expect(replicatedGeometry.bondSegments.count).toBe(5);
   });
 
   it("switches dense replicated bonds to lines independently of atoms", () => {
@@ -1298,10 +1298,10 @@ describe("scientific representations", () => {
     );
     const aboveLimit = prepareFrameGeometry(denseBondModel, presentation, null);
     expect(atLimit.atomKind).toBe("instances");
-    expect(atLimit.bondSegments).toHaveLength(MAX_BOND_INSTANCES);
+    expect(atLimit.bondSegments.count).toBe(MAX_BOND_INSTANCES);
     expect(atLimit.bondKind).toBe("instances");
     expect(aboveLimit.atomKind).toBe("instances");
-    expect(aboveLimit.bondSegments).toHaveLength(MAX_BOND_INSTANCES + 125);
+    expect(aboveLimit.bondSegments.count).toBe(MAX_BOND_INSTANCES + 125);
     expect(aboveLimit.bondKind).toBe("lines");
   });
 
@@ -1665,7 +1665,7 @@ describe("trajectory geometry reuse", () => {
     const secondGeometry = prepareFrameGeometry(second, basePresentation, null);
     expect(firstGeometry.atomKind).toBe("instances");
     expect(firstGeometry.atomCount).toBe(2);
-    expect(firstGeometry.bondSegments).toHaveLength(1);
+    expect(firstGeometry.bondSegments.count).toBe(1);
     expect(firstGeometry.cellLineCount).toBe(12);
     expect(sameFrameGeometryLayout(
       frameGeometryLayout(firstGeometry),
@@ -1673,7 +1673,7 @@ describe("trajectory geometry reuse", () => {
     )).toBe(true);
   });
 
-  it("requires a rebuild when bond or active-vector counts change", () => {
+  it("requires a rebuild when active-vector counts change but not bond counts", () => {
     const topology = manifest([6, 6], [[0, 1]]);
     const cell = [10, 0, 0, 0, 10, 0, 0, 0, 10];
     const inside = prepareScene(topology, frame(
@@ -1696,16 +1696,17 @@ describe("trajectory geometry reuse", () => {
     const changedBonds = prepareFrameGeometry(crossing, presentation, bothForces, bothVelocities);
     const changedForces = prepareFrameGeometry(inside, presentation, oneForce, bothVelocities);
     const changedVelocities = prepareFrameGeometry(inside, presentation, bothForces, oneVelocity);
-    expect(stable.bondSegments).toHaveLength(1);
-    expect(changedBonds.bondSegments).toHaveLength(2);
+    expect(stable.bondSegments.count).toBe(1);
+    expect(changedBonds.bondSegments.count).toBe(2);
     expect(stable.forceInstances).toHaveLength(2);
     expect(changedForces.forceInstances).toHaveLength(1);
     expect(stable.velocityInstances).toHaveLength(2);
     expect(changedVelocities.velocityInstances).toHaveLength(1);
+    // A bond crossing the cell edge changes only the bond count, which the renderer absorbs.
     expect(sameFrameGeometryLayout(
       frameGeometryLayout(stable),
       frameGeometryLayout(changedBonds),
-    )).toBe(false);
+    )).toBe(true);
     expect(sameFrameGeometryLayout(
       frameGeometryLayout(stable),
       frameGeometryLayout(changedForces),
