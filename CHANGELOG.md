@@ -5,15 +5,20 @@ user-visible changes.
 
 ## [Unreleased]
 
-- New blue-gray dark theme, shared by all PQ apps. Selected buttons are soft gray in light mode.
+## [0.7.0] - 2026-12-15
 
-- Polyhedra have evenly lit faces and sharp edges in both themes; back edges show faintly through the glass.
+### Dark mode
 
-- Phones: the header shows only the logo (it still opens the file list), and the canvas hint names touch gestures.
+- New blue-gray dark theme, shared by all PQ apps. Selected buttons use a calmer color with near-white text; in light mode they are soft gray.
+- Measurement plots use brighter lines and show their grid again (it was missing in light mode too), and the cell box is clearer.
 
-- Dark mode: selected buttons use near-white text on the highlight, and polyhedra faces no longer turn nearly black.
+### Polyhedra
 
-- Dark mode is easier to read: measurement plots use brighter lines and show their grid again (it was missing in light mode too), the cell box and polyhedra are clearer, and selected buttons use a calmer color.
+- Polyhedra have evenly lit faces and sharp edges in both themes. Faces no longer turn black, and back edges show faintly through the glass.
+
+### Phones
+
+- The header shows only the logo (it still opens the file list), and the canvas hint names touch gestures.
 
 ## [0.6.0] - 2026-12-15
 
