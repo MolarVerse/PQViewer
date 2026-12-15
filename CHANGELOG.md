@@ -5,6 +5,8 @@ user-visible changes.
 
 ## [Unreleased]
 
+- The 3D view no longer skips a redraw after the scene changes (the browser console showed "no buffer is bound to enabled attribute").
+
 - New blue-gray dark theme, shared by all PQ apps. Selected buttons are soft gray in light mode.
 
 - Polyhedra have evenly lit faces and sharp edges in both themes; back edges show faintly through the glass.

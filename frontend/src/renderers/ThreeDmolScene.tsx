@@ -58,6 +58,7 @@ import type {
   GLShape,
   GLViewer,
 } from "3dmol";
+import { guardScreenBlit } from "./dmolScreenBlit";
 
 interface ThreeDmolSceneProps extends MoleculeSceneProps {
   onEngineError?: (error: Error) => void;
@@ -227,6 +228,7 @@ export const ThreeDmolScene = forwardRef<MoleculeSceneHandle, ThreeDmolSceneProp
             disableFog: true,
             minimumZoomToDistance: 2.4,
           });
+          guardScreenBlit(viewer.getRenderer());
           viewer.setDefaultCartoonQuality(12);
           viewer.setProjection("perspective");
           runtimeRef.current = {
