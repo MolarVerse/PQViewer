@@ -45,6 +45,7 @@ import {
   createDmolPlanCache,
   type DmolPlanCache,
   dmolElementColor,
+  facetEdgeColors,
   selectionContextFromDmolModel,
   selectionFromDmolAtom,
   syncDmolAtomProperties,
@@ -110,7 +111,7 @@ const EMPTY_OVERLAYS: TrajectoryOverlays = Object.freeze({
 });
 
 const LIGHT_PALETTE = {
-  background: "#F3F5F2",
+  background: "#F4F4F4",
   bond: "#849190",
   cell: "#8DA0A0",
   selection: "#177D93",
@@ -120,15 +121,22 @@ const LIGHT_PALETTE = {
   trail: "#177D93",
   collision: "#C64236",
   polyhedron: "#6F98A7",
-  polyhedronEdge: "#425476",
+  polyhedronEdge: "#3A4658",
   cellOpacity: 0.62,
-  polyhedronOpacity: 0.61,
+  polyhedronOpacity: 0.46,
+  polyhedronLightness: 0.62,
+  polyhedronMinSaturation: 0.42,
+  polyhedronMaxSaturation: 0.6,
+  polyhedronEdgeWidth: 1.4,
+  polyhedronEdgeLightness: 0.24,
+  polyhedronEdgeSaturation: 0.8,
+  polyhedronHiddenEdgeOpacity: 0.4,
 };
 
 const DARK_PALETTE = {
-  background: "#1C1C1C",
-  bond: "#B8C4C5",
-  cell: "#8FC3CF",
+  background: "#181C21",
+  bond: "#8E99A3",
+  cell: "#8A97A3",
   selection: "#72D4DF",
   keyboard: "#F2A66F",
   force: "#F0A75A",
@@ -136,10 +144,16 @@ const DARK_PALETTE = {
   trail: "#72D4DF",
   collision: "#F07167",
   polyhedron: "#72AFC0",
-  polyhedronEdge: "#B7CDE1",
-  // Translucent shapes over a dark background need more opacity to keep their color.
-  cellOpacity: 0.9,
-  polyhedronOpacity: 0.82,
+  polyhedronEdge: "#C9D6E2",
+  cellOpacity: 1,
+  polyhedronOpacity: 0.5,
+  polyhedronLightness: 0.58,
+  polyhedronMinSaturation: 0.45,
+  polyhedronMaxSaturation: 0.6,
+  polyhedronEdgeWidth: 1.3,
+  polyhedronEdgeLightness: 0.88,
+  polyhedronEdgeSaturation: 0.7,
+  polyhedronHiddenEdgeOpacity: 0.45,
 };
 
 const MAX_SELECTION_MARKERS = 512;
@@ -1140,6 +1154,148 @@ function addTrajectoryShapes(
   }
 }
 
+const FACET_VERTEX_SHADER = `
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+uniform mat3 normalMatrix;
+attribute vec3 position;
+attribute vec3 normal;
+attribute vec3 color;
+varying vec3 vEdge;
+varying vec3 vNormal;
+varying vec4 mvPosition;
+void main() {
+  vEdge = color;
+  vNormal = normalMatrix * normal;
+  mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+}
+`;
+
+// Unlit facets: a fixed key direction steps the tone, outlines come from edge coordinates.
+const FACET_FRAGMENT_SHADER = `
+uniform float opacity;
+uniform vec3 fogColor;
+uniform float fogNear;
+uniform float fogFar;
+uniform vec3 tint;
+uniform vec3 edgeColor;
+uniform float edgeWidth;
+varying vec3 vEdge;
+varying vec3 vNormal;
+varying vec4 mvPosition;
+//DEFINEFRAGCOLOR
+void main() {
+  vec3 n = normalize(vNormal);
+  vec3 v = normalize(-mvPosition.xyz);
+  if (dot(n, v) < 0.0) n = -n;
+  float key = dot(n, normalize(vec3(-0.42, 0.62, 0.66)));
+  float tone = 0.84 + 0.2 * key;
+  float rim = 1.0 - dot(n, v);
+  float alpha = clamp(opacity * (1.0 + 0.5 * rim * rim), 0.0, 1.0);
+  vec3 pixels = vEdge / max(fwidth(vEdge), vec3(1e-6));
+  float distance = min(pixels.x, min(pixels.y, pixels.z));
+  float line = 1.0 - smoothstep(edgeWidth - 0.6, edgeWidth + 0.6, distance);
+  gl_FragColor = vec4(mix(tint * tone, edgeColor, line), max(alpha, line));
+  if (fogNear != fogFar) {
+    float fogFactor = smoothstep(fogNear, fogFar, -mvPosition.z);
+    gl_FragColor = mix(gl_FragColor, vec4(fogColor, gl_FragColor.w), fogFactor);
+  }
+}
+`;
+
+interface DmolUniform {
+  type: string;
+  value: unknown;
+}
+
+interface DmolMaterial {
+  shaderID?: string;
+  vertexShader?: string;
+  fragmentShader?: string;
+  uniforms?: Record<string, DmolUniform>;
+  clone?: () => DmolMaterial;
+}
+
+interface DmolRenderedObject {
+  material?: DmolMaterial;
+  children?: DmolRenderedObject[];
+}
+
+interface DisplayColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+interface FacetStyle {
+  tint: DisplayColor;
+  edge: DisplayColor;
+  edgeWidth: number;
+}
+
+// 3Dmol writes shader colors to the canvas without a color-space transform.
+function displayColor(color: THREE.Color): DisplayColor {
+  return color.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+}
+
+// 3Dmol compiles a material's own shaders when it carries no library shader id.
+function applyFacetShader(material: DmolMaterial, style: FacetStyle): void {
+  material.shaderID = "";
+  material.vertexShader = FACET_VERTEX_SHADER;
+  material.fragmentShader = FACET_FRAGMENT_SHADER;
+  material.uniforms = {
+    opacity: { type: "f", value: 1 },
+    fogColor: { type: "c", value: { r: 1, g: 1, b: 1 } },
+    fogNear: { type: "f", value: 1 },
+    fogFar: { type: "f", value: 2000 },
+    tint: { type: "c", value: style.tint },
+    edgeColor: { type: "c", value: style.edge },
+    edgeWidth: { type: "f", value: style.edgeWidth },
+  };
+  const clone = material.clone?.bind(material);
+  if (!clone) return;
+  material.clone = () => {
+    const copy = clone();
+    applyFacetShader(copy, style);
+    return copy;
+  };
+}
+
+function useFacetShader(shape: GLShape, style: FacetStyle): void {
+  const target = shape as unknown as {
+    globj: (group: unknown) => void;
+    renderedShapeObj?: DmolRenderedObject | null;
+  };
+  const build = target.globj.bind(shape);
+  target.globj = (group) => {
+    build(group);
+    const visit = (object: DmolRenderedObject | null | undefined): void => {
+      if (!object) return;
+      if (object.material?.shaderID === "lambertdouble") applyFacetShader(object.material, style);
+      object.children?.forEach(visit);
+    };
+    visit(target.renderedShapeObj);
+  };
+}
+
+function supportsFacetShader(viewer: GLViewer, shape: GLShape): boolean {
+  if (typeof (shape as unknown as { globj?: unknown }).globj !== "function") return false;
+  // The outline pass needs GLSL derivatives.
+  const renderer = viewer.getRenderer() as unknown as { isWebGL1?: () => boolean } | null;
+  return renderer?.isWebGL1?.() === false;
+}
+
+function polyhedronTint(atomicNumber: number, palette: typeof LIGHT_PALETTE): THREE.Color {
+  const color = new THREE.Color(dmolElementColor(atomicNumber) ?? palette.polyhedron);
+  const tint = color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  // Gray elements stay neutral; faint hues are lifted so the glass keeps a tint.
+  const saturation = tint.s < 0.08
+    ? tint.s
+    : THREE.MathUtils.clamp(tint.s, palette.polyhedronMinSaturation, palette.polyhedronMaxSaturation);
+  return color.setHSL(tint.h, saturation, palette.polyhedronLightness, THREE.SRGBColorSpace);
+}
+
 function addPolyhedraShape(
   viewer: GLViewer,
   scene: PreparedScene,
@@ -1171,60 +1327,65 @@ function addPolyhedraShape(
       centerAtomicNumbers,
       containedInCell,
       cellCenter: scene.cellCenter,
-      colorForCenter: (_atom, atomicNumber) => {
-        const color = new THREE.Color(dmolElementColor(atomicNumber) ?? palette.polyhedron);
-        return color.offsetHSL(0, 0.18, palette === DARK_PALETTE ? 0.16 : 0.06);
-      },
+      colorForCenter: (_atom, atomicNumber) => polyhedronTint(atomicNumber, palette),
     },
     topology,
   );
   if (!geometry) return 0;
   geometry.computeVertexNormals();
-  const position = geometry.getAttribute("position");
-  const normal = geometry.getAttribute("normal");
-  const vertexArr = Array.from({ length: position.count }, (_, index) => ({
-    x: position.getX(index),
-    y: position.getY(index),
-    z: position.getZ(index),
-  }));
-  const normalArr = normal
-    ? Array.from({ length: normal.count }, (_, index) => ({
-        x: normal.getX(index),
-        y: normal.getY(index),
-        z: normal.getZ(index),
-      }))
-    : undefined;
-  const colors = geometry.getAttribute("color");
+  const position = geometry.getAttribute("position") as THREE.BufferAttribute;
+  const normal = geometry.getAttribute("normal") as THREE.BufferAttribute;
+  const colors = geometry.getAttribute("color") as THREE.BufferAttribute;
+  const point = (attribute: THREE.BufferAttribute, index: number) => ({
+    x: attribute.getX(index),
+    y: attribute.getY(index),
+    z: attribute.getZ(index),
+  });
   const faceColor = new THREE.Color();
-  const facetNormal = new THREE.Vector3();
-  const lightDirection = new THREE.Vector3(-0.45, 0.75, 0.48).normalize();
-  const dark = palette === DARK_PALETTE;
-  const hsl = { h: 0, s: 0, l: 0 };
-  const vertexColors = Array.from({ length: colors.count }, (_, index) => {
-    faceColor.fromBufferAttribute(colors as THREE.BufferAttribute, index);
-    if (normal) {
-      const tilt = facetNormal.fromBufferAttribute(normal as THREE.BufferAttribute, index)
-        .dot(lightDirection);
-      // Neighboring faces vary in tint while each metal keeps its own hue.
-      faceColor.offsetHSL(0.055 * tilt, 0.10, (dark ? 0.06 : 0.12) * tilt);
+  const groups = new Map<number, number[]>();
+  for (let index = 0; index < position.count; index += 1) {
+    const hex = faceColor.fromBufferAttribute(colors, index - index % 3).getHex();
+    const group = groups.get(hex);
+    if (group) group.push(index);
+    else groups.set(hex, [index]);
+  }
+  const edgeColors = facetEdgeColors(position, normal);
+  let outlined = false;
+  for (const [hex, vertices] of groups) {
+    const faces = viewer.addCustom({
+      vertexArr: vertices.map((index) => point(position, index)),
+      normalArr: vertices.map((index) => point(normal, index)),
+      faceArr: vertices.map((_, index) => index),
+      color: vertices.map((index) => edgeColors[index]),
+      opacity: palette.polyhedronOpacity,
+    });
+    if (supportsFacetShader(viewer, faces)) {
+      const tint = new THREE.Color(hex);
+      const tone = tint.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+      const edge = new THREE.Color().setHSL(
+        tone.h,
+        tone.s * palette.polyhedronEdgeSaturation,
+        palette.polyhedronEdgeLightness,
+        THREE.SRGBColorSpace,
+      );
+      useFacetShader(faces, {
+        tint: displayColor(tint),
+        edge: displayColor(edge),
+        edgeWidth: palette.polyhedronEdgeWidth,
+      });
+      outlined = true;
+    } else {
+      faces.updateStyle({ color: hex, opacity: palette.polyhedronOpacity });
     }
-    // On a dark background, faces turned from the light would otherwise go nearly black.
-    if (dark) {
-      faceColor.getHSL(hsl);
-      if (hsl.l < 0.5) faceColor.setHSL(hsl.h, hsl.s, 0.5);
-    }
-    return faceColor.getHex();
-  });
-  viewer.addCustom({
-    vertexArr,
-    normalArr,
-    faceArr: Array.from({ length: position.count }, (_, index) => index),
-    color: vertexColors,
-    opacity: palette.polyhedronOpacity,
-  });
+  }
   const edges = geometry.userData.edgePositions;
   if (edges instanceof Float32Array) {
-    const shape = viewer.addShape({ color: palette.polyhedronEdge, opacity: 0.68, wireframe: true });
+    // Hairlines keep hidden edges readable through the glass and outlines visible when zoomed out.
+    const shape = viewer.addShape({
+      color: palette.polyhedronEdge,
+      opacity: outlined ? palette.polyhedronHiddenEdgeOpacity : 1,
+      wireframe: true,
+    });
     for (let offset = 0; offset < edges.length; offset += 6) {
       shape.addLine({
         start: { x: edges[offset], y: edges[offset + 1], z: edges[offset + 2] },

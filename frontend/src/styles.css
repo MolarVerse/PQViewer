@@ -45,12 +45,12 @@ button:focus-visible,
 select:focus-visible,
 input:focus-visible,
 svg:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-color);
   outline-offset: 2px;
 }
 
 .molecule-canvas:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-color);
   outline-offset: -2px;
 }
 
@@ -210,9 +210,10 @@ output {
 }
 
 .representation-grid button.is-active {
-  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
-  background: var(--accent-soft);
-  color: var(--text);
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .representation-grid button:is(:disabled, [aria-disabled="true"]) {
@@ -602,10 +603,14 @@ input[type="range"]::-moz-range-thumb {
   cursor: pointer;
 }
 
-.command-results > button:hover,
+.command-results > button:hover {
+  background: var(--hover);
+}
+
 .command-results > button.is-active,
 .command-results > button[aria-selected="true"] {
-  background: var(--accent-soft);
+  background: var(--selected);
+  color: var(--on-selected);
 }
 
 .command-results > button[aria-disabled="true"] {
@@ -1208,9 +1213,9 @@ button.measurement-plot__legend-item:hover {
 }
 
 .rdf-view-toggle button.is-active {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .rdf-sheet {
@@ -1319,7 +1324,7 @@ button.measurement-plot__legend-item:hover {
   border: 0;
   border-radius: 6px;
   background: var(--accent);
-  color: var(--surface);
+  color: var(--on-accent);
   font-size: 10px;
   font-weight: 650;
   cursor: pointer;
@@ -1530,9 +1535,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .canvas-controls > button.is-active {
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
-  font-weight: 650;
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .section-label {
@@ -1573,10 +1579,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .segmented-options button.is-active {
-  border-color: var(--line);
-  background: var(--surface);
-  color: var(--accent);
-  font-weight: 650;
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .display-toggles .section-label {
@@ -1670,12 +1676,14 @@ button.measurement-plot__legend-item:hover {
 }
 
 .selection-bar > button:not(.icon-button):hover {
-  background: var(--accent-soft);
+  background: var(--hover);
 }
 
 .selection-bar .measurement-mode[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .measurement-mode-compact {
@@ -1988,7 +1996,7 @@ button.measurement-plot__legend-item:hover {
 .render-button {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--on-selected);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -2039,16 +2047,16 @@ button.measurement-plot__legend-item:hover {
 
 .molecule-stage-3dmol {
   overflow: hidden;
-  background: #f3f5f2;
+  background: var(--background);
 }
 
 :root[data-theme="dark"] .molecule-stage-3dmol {
-  background: #1c1c1c;
+  background: var(--surface-subtle);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .molecule-stage-3dmol {
-    background: #1c1c1c;
+    background: var(--surface-subtle);
   }
 }
 
@@ -2112,15 +2120,16 @@ button.measurement-plot__legend-item:hover {
 }
 
 .workbench-tabs button.is-active {
-  color: var(--text);
+  background: var(--selected);
+  color: var(--on-selected);
 }
 
 .workbench-tabs button.is-active::after {
   content: "";
   position: absolute;
-  right: 18px;
+  right: 0;
   bottom: -1px;
-  left: 18px;
+  left: 0;
   height: 2px;
   background: var(--accent);
 }
@@ -2484,9 +2493,9 @@ button.measurement-plot__legend-item:hover {
   outline: none;
 }
 
+/* The panel takes focus only as a landing point; its controls show the ring. */
 .workbench:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: none;
 }
 
 .workbench-heading {
@@ -2574,8 +2583,7 @@ button.measurement-plot__legend-item:hover {
 }
 
 .export-sheet:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: none;
 }
 
 .export-heading {
@@ -2638,7 +2646,7 @@ button.measurement-plot__legend-item:hover {
 .export-footer .primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--on-selected);
+  color: var(--on-accent);
 }
 
 .export-footer button:disabled {
@@ -2695,12 +2703,18 @@ button.measurement-plot__legend-item:hover {
 
 .figure-presets button:hover,
 .figure-choice-row button:hover,
-.figure-recipe-actions button:hover,
+.figure-recipe-actions button:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+  color: var(--text);
+}
+
 .figure-presets button.is-active,
 .figure-choice-row button.is-active {
-  border-color: color-mix(in srgb, var(--accent) 62%, var(--line));
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .figure-number-grid {
@@ -3219,10 +3233,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .periodic-axis-options button.is-active {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
-  font-weight: 700;
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .periodic-repeat-grid {
@@ -3500,7 +3514,7 @@ button.measurement-plot__legend-item:hover {
 }
 
 .measurement-plot__chart:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-color);
   outline-offset: -2px;
 }
 
@@ -3590,8 +3604,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .selection-bar .selection-plot-button[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 @media (max-width: 520px) {
@@ -3874,9 +3890,15 @@ button.measurement-plot__legend-item:hover {
   background: transparent;
 }
 
-.selection-tools > button:hover,
+.selection-tools > button:hover {
+  background: var(--hover);
+}
+
 .selection-tools > button[aria-expanded="true"] {
-  background: var(--accent-soft);
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .selection-tools-popover {
@@ -4057,9 +4079,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .pinned-measurements .selection-chip[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 2px 0 0 var(--accent);
+  font-weight: 600;
 }
 
 .pinned-measurement-remove {
@@ -4346,10 +4369,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .cell-axis-row button.is-active {
-  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
-  font-weight: 700;
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .cell-scale-choice {
@@ -4405,7 +4428,7 @@ button.measurement-plot__legend-item:hover {
 .primary-panel-action {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--on-selected);
+  color: var(--on-accent);
 }
 
 .primary-panel-action:hover {
@@ -4477,10 +4500,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .representation-grid button.is-active {
-  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
-  font-weight: 700;
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .representation-grid button:is(:disabled, [aria-disabled="true"]) {
@@ -4679,9 +4702,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .export-button.render-button[aria-expanded="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
+  background: var(--selected);
   color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .workbench-heading-actions {
@@ -4716,9 +4740,10 @@ button.measurement-plot__legend-item:hover {
 }
 
 .edit-target-options button.is-active {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
-  background: var(--surface);
-  color: var(--accent);
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
 }
 
 .edit-target-options button:disabled {
@@ -5219,7 +5244,7 @@ button.measurement-plot__legend-item:hover {
 
 .open-dialog-icon:hover,
 .open-dialog-upload:hover {
-  background: var(--accent-soft);
+  background: var(--hover);
 }
 
 .upload-progress {

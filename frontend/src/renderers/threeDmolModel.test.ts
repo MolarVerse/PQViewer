@@ -16,6 +16,7 @@ import {
   buildDmolScenePlan,
   selectionFromDmolAtom,
   syncDmolAtomProperties,
+  facetEdgeColors,
 } from "./threeDmolModel";
 
 const presentation: ScenePresentation = {
@@ -466,6 +467,28 @@ describe("3Dmol scene plan", () => {
     expect(buildDmolScenePlan(source, splitAfter, presentation).layoutKey).not.toBe(
       buildDmolScenePlan(source, splitBefore, presentation).layoutKey,
     );
+  });
+});
+
+describe("facetEdgeColors", () => {
+  it("outlines creases and open edges but not coplanar seams", () => {
+    // Two coplanar triangles forming a square, plus one triangle folded up along an edge.
+    const position = new THREE.Float32BufferAttribute([
+      0, 0, 0, 1, 0, 0, 1, 1, 0,
+      0, 0, 0, 1, 1, 0, 0, 1, 0,
+      0, 0, 0, 0, 0, 1, 1, 0, 0,
+    ], 3);
+    const normal = new THREE.Float32BufferAttribute([
+      0, 0, 1, 0, 0, 1, 0, 0, 1,
+      0, 0, 1, 0, 0, 1, 0, 0, 1,
+      0, 1, 0, 0, 1, 0, 0, 1, 0,
+    ], 3);
+    const colors = facetEdgeColors(position, normal);
+    expect(colors).toHaveLength(9);
+    // The diagonal is opposite the second corner of the first triangle and the third of the second.
+    expect(colors.slice(0, 3)).toEqual([0xff0000 | 0x00ff00, 0x00ff00, 0x0000ff | 0x00ff00]);
+    expect(colors.slice(3, 6)).toEqual([0xff0000 | 0x0000ff, 0x00ff00 | 0x0000ff, 0x0000ff]);
+    expect(colors.slice(6, 9)).toEqual([0xff0000, 0x00ff00, 0x0000ff]);
   });
 });
 

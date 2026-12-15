@@ -841,3 +841,44 @@ function integerArrayHash(values: ArrayLike<number>): string {
   return (hash >>> 0).toString(36);
 }
 
+const EDGE_CORNERS = [0xff0000, 0x00ff00, 0x0000ff] as const;
+const EDGE_MASKS = [0xff0000, 0x00ff00, 0x0000ff] as const;
+
+// Per-vertex edge coordinates; a coplanar seam keeps its coordinate at one so it draws no outline.
+export function facetEdgeColors(position: THREE.BufferAttribute, normal: THREE.BufferAttribute): number[] {
+  const key = (index: number) => (
+    `${Math.round(position.getX(index) * 1e3)},${Math.round(position.getY(index) * 1e3)},${Math.round(position.getZ(index) * 1e3)}`
+  );
+  const edgeKey = (left: number, right: number) => {
+    const a = key(left);
+    const b = key(right);
+    return a < b ? `${a}|${b}` : `${b}|${a}`;
+  };
+  const facets = new Map<string, THREE.Vector3[]>();
+  const triangles = Math.floor(position.count / 3);
+  for (let triangle = 0; triangle < triangles; triangle += 1) {
+    const first = triangle * 3;
+    const facet = new THREE.Vector3().fromBufferAttribute(normal, first);
+    for (let corner = 0; corner < 3; corner += 1) {
+      const edge = edgeKey(first + (corner + 1) % 3, first + (corner + 2) % 3);
+      const entry = facets.get(edge);
+      if (entry) entry.push(facet);
+      else facets.set(edge, [facet]);
+    }
+  }
+  const coplanarLimit = Math.cos(THREE.MathUtils.degToRad(18));
+  const colors: number[] = [];
+  for (let triangle = 0; triangle < triangles; triangle += 1) {
+    const first = triangle * 3;
+    let seams = 0;
+    for (let corner = 0; corner < 3; corner += 1) {
+      const normals = facets.get(edgeKey(first + (corner + 1) % 3, first + (corner + 2) % 3)) ?? [];
+      const outlined = normals.length === 1 || normals.some((left, index) => (
+        normals.slice(index + 1).some((right) => Math.abs(left.dot(right)) < coplanarLimit)
+      ));
+      if (!outlined) seams |= EDGE_MASKS[corner];
+    }
+    for (let corner = 0; corner < 3; corner += 1) colors.push(EDGE_CORNERS[corner] | seams);
+  }
+  return colors;
+}
