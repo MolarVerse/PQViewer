@@ -2,7 +2,7 @@
 
 Inspect molecular structures, trajectories, and periodic geometry in the browser.
 
-![SrTiO3 coordination polyhedra with the View inspector open](docs/assets/screenshots/viewer-workspace.png)
+![SrTiO3 coordination polyhedra with the View panel open](docs/assets/screenshots/viewer-workspace-light.png)
 
 ## Start
 
