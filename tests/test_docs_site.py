@@ -32,7 +32,7 @@ def test_docs_page_local_references_exist() -> None:
 
 def test_docs_page_images_have_alt_text() -> None:
     source = INDEX.read_text(encoding="utf-8")
-    figures = re.findall(r"```\{figure\}[^\n]*\n(.*?)\n```", source, re.DOTALL)
+    figures = re.findall(r"```\{(?:figure|image)\}[^\n]*\n(.*?)\n```", source, re.DOTALL)
     assert figures, "The overview should include a scientific figure."
     for figure in figures:
         assert re.search(r"^:alt:[ \t]+\S", figure, re.MULTILINE), (
