@@ -2,7 +2,7 @@
 
 ## Install
 
-Use Python 3.12 or newer and a desktop browser with WebGL 2:
+Use Python 3.12 or newer and a browser with WebGL 2:
 
 ```bash
 python3 -m venv .venv
@@ -38,15 +38,16 @@ follow [Remote access](remote-access.md), including institutional VPN and jump h
 
 ## Inspect and measure
 
-1. Drag to rotate and scroll to zoom. Press `R` to fit the structure;
+1. Drag to rotate and scroll or pinch to zoom. Press `R` to fit the structure;
    `C` toggles the cell.
-2. Click an atom to inspect its properties. Shift-drag a box to select a group.
-3. For an ordered measurement, click the first atom. With **Analyze** open,
-   press `Shift+Tab` to return to the canvas, then use `↑` / `↓` and `Enter`
-   to add atoms in order. Two, three, or four atoms measure a distance, angle,
+2. Click or tap an atom to inspect its properties. Shift-drag a box to select
+   a group.
+3. For an ordered measurement, click the first atom, then Shift-click the
+   next ones. By keyboard: with **Tools → Analyze** open, press `Shift+Tab` to
+   return to the canvas, then use `↑` / `↓` and `Enter` to add atoms in order. Two, three, or four atoms measure a distance, angle,
    or dihedral.
 4. Use the timeline to change frames; **Plot** follows the measurement.
-5. Use **View** for display settings and **Export** to save a figure.
+5. Use **Tools → View** for display settings and **Export** to save a figure.
 
 ![Water trajectory with an ordered O–H selection and a three-frame distance plot](assets/screenshots/viewer-measurement.png)
 
@@ -94,5 +95,5 @@ frame order and atom order; see [alignment and units](data-and-conventions.md).
 | Jupyter output cell | `python -m pip install 'MolarVerse-PQViewer[jupyter]'` | [Jupyter](jupyter.md) |
 | Headless figures | `python -m pip install 'MolarVerse-PQViewer[render]'`, then `python -m playwright install chromium` | [Figures and recipes](figures-and-recipes.md) |
 
-Release browser and rendering checks use Chromium on Linux. Other WebGL 2
-browsers are outside that release coverage.
+Browser and rendering checks use Chromium. Other WebGL 2 browsers are not
+covered by them.

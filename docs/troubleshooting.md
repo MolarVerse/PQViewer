@@ -64,8 +64,7 @@ python -m pip install 'MolarVerse-PQViewer[render]'
 python -m playwright install chromium
 ```
 
-Then rerun `pqviewer render`. Use `--timeout` for unusually slow graphics
-initialization.
+Then rerun `pqviewer render`. Use `--timeout` if graphics start slowly.
 
 ## A figure recipe no longer opens
 
@@ -92,8 +91,8 @@ simulation data to a public issue.
 
 ## Framework bonds look disconnected
 
-Turn on **Bonds** and choose **Ball + stick** under **View**. A bond can
+Turn on **Bonds** and choose **Ball + stick** under **Tools → View**. A bond can
 cross a periodic face even when the rendered copy on the other side is not
-visible. Use **View → Periodic display** to repeat the cell along that axis.
+visible. Use **Tools → View → Periodic cell** to repeat the cell along that axis.
 With XYZ, the viewer infers bonds from geometry; supply topology if you need
 authoritative connectivity.
