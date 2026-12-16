@@ -1,8 +1,8 @@
 # <img src="docs/_static/pq-logo.png" alt="PQ logo" width="48"> PQViewer
 
-Inspect molecular structures, trajectories, and periodic geometry in a desktop browser.
+Inspect molecular structures, trajectories, and periodic geometry in the browser.
 
-![SrTiO3 coordination polyhedra with the View inspector open](docs/assets/screenshots/viewer-workspace.png)
+![SrTiO3 coordination polyhedra with the View panel open](docs/assets/screenshots/viewer-workspace-light.png)
 
 ## Start
 
@@ -26,6 +26,7 @@ Replace the path with your file, or try the
 | **Tools → Edit** | Cell and atom edits |
 | **Tools → Analyze** | Atom properties, measurements, and trajectory plots |
 | **Export** | Figures and source-validated recipes |
+| Theme button | System, Light, or Dark; exported figures stay light |
 
 Follow the [visual guide](https://molarverse.github.io/PQViewer/viewer-guide.html),
 or [open the web demo](https://molarverse.github.io/PQViewer/viewer/).

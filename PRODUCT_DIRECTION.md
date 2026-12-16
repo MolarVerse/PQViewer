@@ -44,8 +44,9 @@ selection, annotation, and output state and validate the source before reuse.
 
 ### Calm
 
-The structure owns the screen. The default interface is light, high-contrast,
-and compact, with one contextual surface at a time. Keyboard and Vim paths
+The structure owns the screen. The interface is compact and follows the
+system light or dark setting, with one contextual surface at a time. Exported
+figures stay light. Keyboard and Vim paths
 accelerate the pointer interface rather than replacing it.
 
 ## Architecture direction
@@ -95,13 +96,13 @@ The public beta already covers:
 - publication raster figures, vector plot output, and source-validated recipes
 
 Packaging (`MolarVerse-PQViewer` on PyPI) and notebook embedding exist. Do not
-rebuild them. Finish honesty, the PQ run loop, and citable exports.
+rebuild them. Finish honest disabled actions, the PQ run loop, and citable exports.
 
 ## Next steps
 
-Work in this order. Do not start later items to look busy.
+Work in this order.
 
-### 1. Honest disabled actions
+### 1. Disabled actions say why
 
 Every control that cannot run should say which data it needs: ribbon, polyhedra,
 unwrapped coordinates, pair distribution, coordination, tracking, recipes, and
@@ -159,6 +160,7 @@ Every release needs:
 - a permanent energy dashboard
 - embedding the PQEnalyzer interface
 - duplicating PQAnalysis calculations in the frontend
-- a second interactive rendering engine (`?renderer=three` is not a product)
+- a second interactive rendering engine (three.js draws only the fallback view
+  and figure exports)
 - broad plugin parity with VMD, OVITO, or ChimeraX
 - extension APIs before 1.0

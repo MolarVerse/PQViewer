@@ -1,21 +1,40 @@
 # Trajectory analysis
 
-Interactive measurements are evaluated in the viewer. Pair-distribution and
-coordination calculations use PQAnalysis on the server.
+Plot a measurement over the frames, or let PQAnalysis compute a pair
+distribution on the server.
 
 ## Measurements over frames
 
-Select two, three, or four atoms in order, then choose **Plot** for a distance,
-angle, or dihedral. The curve loads incrementally; its cursor follows the
-displayed frame, and selecting a point changes frames.
+Select two, three, or four atoms in order, then press **Plot** for a
+distance, angle, or dihedral.
 
-Periodic measurements use minimum-image geometry by default. A curve keeps the
-mode chosen when it was created. Choose **Pin** to retain a measurement and
-compare compatible pinned curves: distances together, or angular measurements
-together.
+```{image} assets/screenshots/viewer-measurement-light.png
+:class: only-light
+:alt: O–H distance of a water molecule plotted over three frames, with CSV, SVG and PDF buttons
+```
 
-Complete curves export as CSV, SVG, or vector PDF. Frame index is not physical
-time unless the source supplies time and its unit.
+```{image} assets/screenshots/viewer-measurement-dark.png
+:class: only-dark
+:alt: O–H distance of a water molecule plotted over three frames, with CSV, SVG and PDF buttons, dark theme
+```
+
+The cursor follows the displayed frame; click a point to go to that frame.
+**Pin** keeps a measurement so you can compare it with others. Finished
+curves export as CSV, SVG, or vector PDF.
+
+<details>
+<summary>Periodic mode, pinned curves and the frame axis</summary>
+
+Periodic measurements use minimum-image geometry by default. A curve keeps
+the mode chosen when it was created. The curve loads incrementally.
+
+Compatible pinned curves plot together: distances with distances, angular
+measurements with angular measurements.
+
+Frame index is not physical time unless the source supplies time and its
+unit.
+
+</details>
 
 ## Reference frames and trails
 
@@ -25,42 +44,62 @@ time unless the source supplies time and its unit.
 | **Set as reference**, then **Show displacement** | Compare selected atoms with a saved frame |
 | **Track** | Show selected atom paths over the previous 50 frames and current position |
 
-Tracking uses unwrapped motion when available and allows sixteen selected atom
-images. A reference whose saved source identity no longer matches is cleared.
-See [vacuum and unwrapping limits](data-and-conventions.md#partial-cells-and-vacuum).
+<details>
+<summary>Unwrapping and stale references</summary>
+
+Tracking uses unwrapped motion when available and allows sixteen selected
+atom images. A reference whose saved source identity no longer matches is
+cleared. See
+[vacuum and unwrapping limits](data-and-conventions.md#partial-cells-and-vacuum).
+
+</details>
 
 ## Scalar properties
 
-Numeric frame properties from trajectory metadata or energy/info companions
-appear under **Plot** in the timeline menu. Their cursor follows playback;
-selecting a point navigates to its frame. Units come from the source.
+Energies and other per-frame numbers from the trajectory or its energy/info
+companions appear under **Plot** in the timeline menu. The cursor follows
+playback; click a point to go to its frame. Units come from the source.
 
 ## Pair distribution and coordination
 
-Use a file-backed structure or trajectory with all three axes periodic and a
-finite cell volume. A single frame is sufficient. Every sampled frame must
-meet the periodic-cell requirement.
+Open **Pair distribution** or **Coordination** from **Tools → Analyze**, the
+timeline menu, the selection bar, or command search. Choose the two atom
+groups and press **Run**.
 
-Open **Pair distribution** or **Coordination** from the timeline menu, selection
-bar, or command search.
+```{image} assets/screenshots/viewer-pair-analysis-light.png
+:class: only-light
+:alt: Pair analysis dialog with From set to all Ti atoms, To set to all O atoms, a calculation choice and a Run button
+```
+
+```{image} assets/screenshots/viewer-pair-analysis-dark.png
+:class: only-dark
+:alt: Pair analysis dialog with From set to all Ti atoms, To set to all O atoms, a calculation choice and a Run button, dark theme
+```
 
 | Setting | Meaning |
 | --- | --- |
 | **From** | Reference atoms, population A |
 | **To** | Target atoms counted around A, population B |
+| **Calculation** | **Quick preview** samples frames evenly to stay within the work limits; **Full calculation** uses every chosen frame |
 | **Frames** | All, last 100, or last 1,000 when available |
-| **Bins** | Number of equal-width radial shells |
-| **r max · Å** | Upper radius in Å; blank uses the backend default |
+| **Advanced → Bins** | Number of equal-width radial shells, 200 by default |
+| **Advanced → r max · Å** | Upper radius in Å; blank uses the backend default |
 
-**All** applies a uniform stride when there are more than 10,000 frames.
-For another interval or stride, open a slice first:
+The source must be a file, periodic along all three axes with a finite cell
+volume in every sampled frame. One frame is enough. The result averages the sampled
+frames, does not depend on the playback cursor, and exports as CSV, SVG, and
+vector PDF.
+
+<details>
+<summary>Another frame interval or stride</summary>
+
+Open a slice first:
 
 ```bash
 pqviewer 'trajectory.xyz@100:1000:10'
 ```
 
-Results average the sampled frames and are independent of the current playback
-cursor. They export as CSV, SVG, and vector PDF.
+</details>
 
 ### Quantities and normalization
 
@@ -107,11 +146,13 @@ shortest Cartesian image.
 | Bound | Maximum |
 | --- | --- |
 | Atoms in each population | 4,096 |
-| Sampled frames | 10,000 |
+| Sampled frames, Quick preview | 10,000 |
 | Bins in the interface | 2,000, with a minimum of 20 |
-| Frame/reference/target pair evaluations | 50 million |
+| Frame/reference/target pair evaluations, Quick preview | 50 million |
 | Reconstructed atom-frames for sliced, ASE, or other non-native sources | 5 million |
 
-Use a shorter frame preset or smaller populations when a work limit is reached.
+With more frames than a limit allows, **All** in Quick preview takes every
+n-th frame and shows the sampled count. Use a shorter frame preset or smaller
+populations when a work limit is reached.
 Three-dimensional shell normalization is unavailable for vacuum, slab, or wire
 boundary conditions.

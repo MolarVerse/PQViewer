@@ -1,8 +1,8 @@
-# Getting started
+# Get started
+
+Install PQViewer, open a file, and measure a bond.
 
 ## Install
-
-Use Python 3.12 or newer and a desktop browser with WebGL 2:
 
 ```bash
 python3 -m venv .venv
@@ -10,49 +10,63 @@ source .venv/bin/activate
 python -m pip install MolarVerse-PQViewer
 ```
 
+You need Python 3.12 or newer and a browser with WebGL 2. The package
+includes the interface; Node.js is only for frontend development.
+
 ## Open a trajectory
 
 ```bash
 pqviewer trajectory.xyz
 ```
 
-Replace the path with your trajectory. PQViewer opens the default browser at
-`http://127.0.0.1:8765`. The Python package includes the interface; Node.js is
-needed only for frontend development.
+Your browser opens <http://127.0.0.1:8765>. Keep the terminal running;
+`Ctrl+C` stops the server.
 
-The terminal shows the browser address and dataset size after startup. Press
-`Ctrl+C` to stop. `--log-level` defaults to `info` for data and analysis events;
-use `debug` for request logs, or `warning` / `error` for less output.
-`pqviewer --help` lists the options; `pqviewer --version` prints the installed version.
-
-For the synthetic three-frame water example shown below:
+No file at hand? Try the three-frame water example:
 
 ```bash
 curl -fsSLo water.xyz https://raw.githubusercontent.com/MolarVerse/PQViewer/main/examples/water.xyz
 pqviewer water.xyz
 ```
 
-With no path, `pqviewer` opens an empty workspace for **Open** or drag-and-drop.
-Use `--no-open` to open the browser yourself. For a server or compute node,
-follow [Remote access](remote-access.md), including institutional VPN and jump hosts.
+<details>
+<summary>Start options and terminal output</summary>
 
-## Inspect and measure
+- With no path, `pqviewer` opens an empty workspace. Use **Open** or drag a
+  file onto it.
+- `--no-open` skips opening a browser; open the address yourself.
+- `--log-level` defaults to `info` for data and analysis events. Use `debug`
+  for request logs, or `warning` / `error` for less output.
+- `pqviewer --help` lists the options; `pqviewer --version` prints the
+  installed version.
 
-1. Drag to rotate and scroll to zoom. Press `R` to fit the structure;
-   `C` toggles the cell.
-2. Click an atom to inspect its properties. Shift-drag a box to select a group.
-3. For an ordered measurement, click the first atom. With **Analyze** open,
-   press `Shift+Tab` to return to the canvas, then use `↑` / `↓` and `Enter`
-   to add atoms in order. Two, three, or four atoms measure a distance, angle,
-   or dihedral.
-4. Use the timeline to change frames; **Plot** follows the measurement.
-5. Use **View** for display settings and **Export** to save a figure.
+After startup the terminal shows the browser address and the dataset size.
+On a server or compute node, follow [Remote access](remote-access.md).
 
-![Water trajectory with an ordered O–H selection and a three-frame distance plot](assets/screenshots/viewer-measurement.png)
+</details>
 
-The synthetic water example above has its cell hidden. The plot shows
-minimum-image O–H distance in ångströms. See the [viewer guide](viewer-guide.md)
-for selection, editing, and keyboard controls.
+## Measure a bond
+
+1. Drag to rotate; scroll or pinch to zoom. `R` fits the structure, `C`
+   toggles the cell.
+2. Click the first atom, then Shift-click the second.
+3. Press **Plot** to follow the distance through the frames.
+
+```{image} assets/screenshots/viewer-measurement-light.png
+:class: only-light
+:alt: Water with an oxygen and a hydrogen selected, the O–H distance, and its plot over three frames
+```
+
+```{image} assets/screenshots/viewer-measurement-dark.png
+:class: only-dark
+:alt: Water with an oxygen and a hydrogen selected, the O–H distance, and its plot over three frames, dark theme
+```
+
+The water example, with its cell hidden. The plot shows the minimum-image
+O–H distance in ångströms. Three atoms give an angle, four a dihedral.
+
+The [viewer guide](viewer-guide.md) covers selection, display, editing and
+keys.
 
 ## Other sources
 
@@ -62,14 +76,16 @@ for selection, editing, and keyboard controls.
 | One run or declared restart chain | `pqviewer path/to/run-directory` |
 | Frames 100–999, every tenth frame | `pqviewer 'trajectory.xyz@100:1000:10'` |
 
-Slices use zero-based Python `start:stop:step` rules; the stop is exclusive.
-Quote a slice in the shell. Atom count and element order must stay stable;
-see [source identity and periodic conventions](data-and-conventions.md).
+Slices follow Python `start:stop:step`: zero-based, stop excluded. Quote
+them in the shell.
+
+Atom count and element order must stay the same in every frame; see
+[source identity and periodic conventions](data-and-conventions.md).
 
 ## Companion data
 
-Unambiguous same-stem PQ companions are discovered automatically. Supply other
-paths explicitly:
+Forces, velocities, charges and energies with the same file stem are found
+automatically. Name other paths yourself:
 
 ```bash
 pqviewer trajectory.xyz \
@@ -78,21 +94,27 @@ pqviewer trajectory.xyz \
   --charges trajectory.chrg
 ```
 
+<details>
+<summary>Molecule, bond and energy files</summary>
+
 | Companion | Flags |
 | --- | --- |
 | Molecule, residue, and bond information | `--moldescriptor moldescriptor.dat --topology topology` |
 | Scalar trajectory properties | `--energy trajectory.en --info trajectory.info` |
 
-`--info` requires `--energy`. Companion arrays must share the trajectory's
-frame order and atom order; see [alignment and units](data-and-conventions.md).
+`--info` requires `--energy`. A same-stem companion is used only when exactly
+one candidate exists. Companion arrays must share the trajectory's frame
+order and atom order; see [alignment and units](data-and-conventions.md).
 
-## Optional workflows
+</details>
 
-| Workflow | Install | Guide |
+## Extras
+
+| For | Install | Guide |
 | --- | --- | --- |
 | ASE formats or Python `Atoms` | `python -m pip install 'MolarVerse-PQViewer[ase]'` | [Data sources](data-and-conventions.md) |
 | Jupyter output cell | `python -m pip install 'MolarVerse-PQViewer[jupyter]'` | [Jupyter](jupyter.md) |
 | Headless figures | `python -m pip install 'MolarVerse-PQViewer[render]'`, then `python -m playwright install chromium` | [Figures and recipes](figures-and-recipes.md) |
 
-Release browser and rendering checks use Chromium on Linux. Other WebGL 2
-browsers are outside that release coverage.
+Browser and rendering checks use Chromium. Other WebGL 2 browsers are not
+covered by them.

@@ -1,37 +1,42 @@
 # PQViewer
 
-Inspect a structure, select atoms, and follow measurements through a trajectory.
+`````{container} pq-hero
+Look at a structure or trajectory in your browser, pick atoms, and follow a
+distance or angle through the frames.
 
-![SrTiO3 coordination polyhedra with the View inspector open](assets/screenshots/viewer-workspace.png)
+```{image} assets/screenshots/viewer-workspace-light.png
+:class: only-light
+:alt: SrTiO3 shown as coordination polyhedra, with the View panel open beside the canvas
+```
+
+```{image} assets/screenshots/viewer-workspace-dark.png
+:class: only-dark
+:alt: SrTiO3 shown as coordination polyhedra, with the View panel open beside the canvas, dark theme
+```
+`````
 
 ```bash
+python -m pip install MolarVerse-PQViewer
 pqviewer trajectory.xyz
 ```
 
-Python 3.12+ and WebGL 2. [Install or try the water trajectory](getting-started.md),
-or [open the SrTiO3 demo](https://molarverse.github.io/PQViewer/viewer/).
+Python 3.12 or newer and a browser with WebGL 2. No install:
+[open the SrTiO3 demo](https://molarverse.github.io/PQViewer/viewer/).
 
-| Task | Guide |
-| --- | --- |
-| View, select and measure | [Visual GUI guide](viewer-guide.md) |
-| Open files and check units | [Getting started](getting-started.md), [Conventions](data-and-conventions.md) |
-| Plot a trajectory or pair distribution | [Analysis](trajectory-analysis.md) |
-| Save a scientific figure | [Figures and recipes](figures-and-recipes.md) |
-| Connect from a cluster or home VPN | [Remote access](remote-access.md) |
-
-## Scientific example
-
-```{figure} assets/renders/acof-framework.png
-:alt: ACOF framework viewed in a triclinic cell
-:width: 85%
-
-ACOF rendered in PQViewer. See [periodic conventions](data-and-conventions.md#centered-periodic-cells)
-for the distinction between centred wrapping and shortest-image geometry.
+```{container} pq-cards
+- [**View and measure**](viewer-guide.md)
+  Rotate, select atoms, change the display, edit a cell.
+- [**Open your files**](getting-started.md)
+  Trajectories, PQ inputs, run folders and companions.
+- [**Plot a trajectory**](trajectory-analysis.md)
+  Distances over frames, pair distribution, coordination.
+- [**Save a figure**](figures-and-recipes.md)
+  PNG or TIFF at print size, repeatable from a recipe.
 ```
 
-ACOF comes from PQAnalysis; SrTiO3 and water are synthetic fixtures.
-See [example provenance](https://github.com/MolarVerse/PQViewer/blob/main/examples/README.md).
-Figure recipes and their coordinate sources are linked in [Figures and recipes](figures-and-recipes.md).
+Reference: [formats, units and cells](data-and-conventions.md) ·
+[remote access](remote-access.md) · [Jupyter](jupyter.md) ·
+[Python API](python-api.md) · [troubleshooting](troubleshooting.md)
 
 PQViewer is in public beta; file and Python interfaces may change before 1.0.
 
